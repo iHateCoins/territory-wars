@@ -1,7 +1,19 @@
-Territory Wars | M5.7 • Downtown Spokane
+Territory Wars | M5.8 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M5.7 • Rank stars
+M5.8 • Attacking a block
+Gang reinforcements approach at three points along the border. Once
+inside, they immediately split up to pursue enemies and check targets
+again every 0.7 seconds. They can search around buildings and take up
+firing positions within 14 m when they have a clear shot. If the block
+is empty they hold it. Your personal crew still follows you.
+
+An autonomous gang whose stability drops below 55 after one hold
+period of fighting stops sending new attackers until it recovers.
+Existing fighters continue the attack. Player-led pushes and defensive
+backup are unaffected. The capture timer and clearance rules are unchanged.
+
+Rank stars
 F2 toggles overhead stars for you and all standing gang members.
 Stars are on by default and reflect current rank.
 
@@ -167,6 +179,7 @@ godot --headless -s spokane/check.gd
 godot --headless --fixed-fps 600 -s spokane/check_living.gd
 
 godot --headless -s spokane/check_war.gd
+godot --headless --fixed-fps 60 -s spokane/check_sweep.gd
 godot --headless --fixed-fps 60 -s spokane/check_borders.gd
 godot --headless -s spokane/check_aim.gd
 godot --headless -s spokane/check_org.gd

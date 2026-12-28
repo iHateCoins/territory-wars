@@ -8,6 +8,9 @@ const REGROUP = 70.0
 const SIGHT = 23.0
 const SUPPORT_RADIUS = 145.0
 const MAX_SIDE = 9
+const SWEEP_INTERVAL = 0.7
+const FIRING_DISTANCE = 14.0
+const TARGET_LOAD = 26.0
 var nav = preload("navigation.gd").new()
 var cells = {}
 var war
@@ -178,15 +181,27 @@ func assign(f,n):
 	var path = sidewalk(f.block)
 	var offset = path.get_closest_offset(f.gate)
 	var spread = (f.units.size()%MAX_SIDE-4)*2.6
+	if attacking:
+		# Use three approaches along the border instead of funneling the
+		# entire assault through one sidewalk position.
+		var column = f.get("column",0)
+		f.column = column+1
+		spread = [0,-1,1][column%3]*minf(27.0,path.get_baked_length()*0.09)+((column/3)%3-1)*2.5
 	var point = path.sample_baked(fposmod(offset+spread,path.get_baked_length()))
 	n.detour = []
 	n.route = nav.path(n.body.position,point)
 	n.repath = 0.0
+	n.hunting = false
+	n.objective = Vector3.INF
 	n.role = "assault" if attacking else "defend"
 	f.units.append(n)
 
 func reinforce(f):
 	for team in [f.attack,f.owner]:
+		# A depleted AI gang finishes its current push with those already
+		# committed. Keep player-led pushes and defensive backup available.
+		if team==f.attack and f.elapsed>=hold_time and not (f.involved and team==war.org.team) and stability(team)<STABILITY_MIN:
+			continue
 		var reserve = mini(MAX_SIDE,ceili(war.life.pop.quotas[f.block if team==f.owner else maxi(0,f.source)]*0.53))
 		for n in f.units:
 			if n.team==team and war.org.active(n):
@@ -379,9 +394,12 @@ func resolve(f,taken):
 # Occupation uses physical positions, including unassigned and third-party
 # enemies. A knockout does not remove a surviving defender from the block.
 func opposition(f):
-	var enemies = []
+	var targets = []
+	var remaining = 0
 	if war.org.team!=f.attack and war.hp>0 and war.life.riding==null and inside(city.player.position,f.block):
-		enemies.append(city.player.position)
+		remaining += 1
+		if on_foot():
+			targets.append(city.player.position)
 	for n in war.roster:
 		if n.team==f.attack or not war.org.active(n):
 			continue
@@ -391,23 +409,59 @@ func opposition(f):
 		elif not n.body.visible:
 			continue
 		if inside(p,f.block):
-			enemies.append(Vector3(p.x,0,p.z))
-	return enemies
+			remaining += 1
+			if n.down<=0:
+				targets.append(Vector3(p.x,0,p.z))
+	f.remaining = remaining
+	return targets
 
-func sweep(f,enemies):
+func attack_route(f,n,target,partners):
+	var p = n.body.position
+	# Approach from opposite sides when several attackers share a target.
+	var tangent = (target-p).normalized().cross(Vector3.UP)
+	var side = -1 if partners%2==1 else 1
+	var offset = tangent*side*minf(5.0,ceilf(partners*0.5)*2.5)
+	for goal in [target+offset,target]:
+		if not inside(goal,f.block) or not nav.clear(goal,target):
+			continue
+		var route = nav.block_path(f.block,lots[f.block],p,goal)
+		if not route.is_empty():
+			return route
+	return []
+
+func sweep(f,targets):
+	var assigned = {}
 	for n in f.units:
-		if n.team!=f.attack or not standing(n) or n.repath>0 or not inside(n.body.position,f.block):
+		if n.team!=f.attack or not standing(n):
 			continue
 		var p = n.body.position
-		var target = enemies[0]
-		for point in enemies:
-			if p.distance_squared_to(point)<p.distance_squared_to(target):
-				target = point
-		if p.distance_to(target)>14 or not war.clear_line(p,target):
-			n.route = nav.path(p,target)
-		else:
-			n.route = []
-		n.repath = 1.0+0.1*(n.slot%5)
+		if not inside(p,f.block):
+			# A crowd or knockdown can push an attacker back over the curb.
+			if n.hunting or n.route.is_empty():
+				var path = sidewalk(f.block)
+				n.route = nav.path(p,path.sample_baked(path.get_closest_offset(p)))
+				n.hunting = false
+			continue
+		n.hunting = true
+		n.route = []
+		var choices = []
+		for target in targets:
+			var cost = p.distance_to(target)+assigned.get(target,0)*TARGET_LOAD
+			if n.objective==target:
+				cost -= 3.0
+			choices.append([cost,target])
+		choices.sort_custom(func(a,b):return a[0]<b[0])
+		for choice in choices:
+			var target = choice[1]
+			var partners = assigned.get(target,0)
+			var ready = p.distance_to(target)<=FIRING_DISTANCE and war.clear_line(p,target)
+			if not ready:
+				n.route = attack_route(f,n,target,partners)
+				if n.route.is_empty():
+					continue
+			n.objective = target
+			assigned[target] = partners+1
+			break
 
 func update_front(f,delta):
 	var i = f.block
@@ -418,6 +472,7 @@ func update_front(f,delta):
 	var present = false
 	var lead = null
 	var alive = false
+	var arrival = false
 	var local = on_foot() and inside(city.player.position,i)
 	if local and war.org.team in [f.owner,f.attack]:
 		f.involved = true
@@ -439,6 +494,7 @@ func update_front(f,delta):
 		if n.team==f.attack:
 			alive = true
 			if standing(n) and inside(n.body.position,i):
+				arrival = arrival or not n.hunting
 				present = true
 				if lead==null:
 					lead = n.body.position
@@ -458,14 +514,20 @@ func update_front(f,delta):
 		f.entered = true
 		f.away = 0.0
 		f.held = minf(f.held+delta,hold_time)
-		if f.held+0.00001>=hold_time:
-			var enemies = opposition(f)
-			f.remaining = enemies.size()
-			if enemies.is_empty():
-				resolve(f,true)
-				return
-			sweep(f,enemies)
-	else:
+	# Replan on entry and while the fight is live, independently of capture.
+	# Always verify the actual occupants before awarding a completed hold.
+	f.sweep_in = f.get("sweep_in",0.0)-delta
+	var due = arrival or f.sweep_in<=0
+	var complete = present and f.held+0.00001>=hold_time
+	if due or complete:
+		var targets = opposition(f)
+		if complete and f.remaining==0:
+			resolve(f,true)
+			return
+		if due:
+			sweep(f,targets)
+			f.sweep_in = SWEEP_INTERVAL
+	if not present:
 		f.remaining = 0
 		f.held = 0.0
 		f.away += delta
