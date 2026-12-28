@@ -80,7 +80,6 @@ func setup(world):
 func open():
 	city.release_trigger()
 	city.life.request = 0
-	org.war.challenge = false
 	org.war.recruit = false
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	show()
@@ -92,7 +91,7 @@ func refresh():
 	gang.clear()
 	for g in city.GANGS.size():
 		if city.GANGS[g]!="":
-			gang.add_item("%s    /    %d active" % [city.GANGS[g],org.members(g).size()],g)
+			gang.add_item("%s   •   %d active   •   %d%% stable" % [city.GANGS[g],org.members(g).size(),org.war.fronts.stability(g)],g)
 	gang.select(gang.get_item_index(org.team))
 	select_team(gang.selected)
 	ledger.text = "\n\n".join(org.events) if org.events.size() else "No changes yet. Promotions, losses and new gangs will appear here."

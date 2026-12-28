@@ -275,7 +275,7 @@ func tick(delta,x,z):
 			continue
 		var person = npc.body
 		var d = person.position.distance_to(world.player.position)
-		if d<distance:
+		if d<distance and (not npc.member or npc.team==world.war.org.team):
 			nearest = npc
 			distance = d
 		if npc.anchor or (d<5.6 and riding==null):

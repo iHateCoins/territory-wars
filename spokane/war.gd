@@ -14,15 +14,9 @@ var shots := []
 var flashes := []
 var hp := 100.0
 var cooldown := 0.0
-var target := -1
-var defense := false
-var hold := 0.0
-var clock := 0.0
-var pending := -1
-var delay := 0.0
+var fronts = preload("fronts.gd").new()
 var respect := 0
 var recruit := false
-var challenge := false
 var trail := []
 var save_path := SAVE
 var save_error := false
@@ -41,10 +35,12 @@ func setup(world):
 			roster.append(npc)
 	add_child(org)
 	org.setup(self)
+	add_child(fronts)
+	fronts.setup(self)
 	restore()
 	for g in city.GANGS.size():
 		org.fill(g)
-	if org.team!=0:
+	if org.team!=0 or city.gang(16)!=org.team:
 		reset_player()
 
 func save_state():
@@ -60,7 +56,7 @@ func save_state():
 			if npc.role=="crew":
 				companions.append(npc.title)
 		f.store_string(JSON.stringify({"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
-			"posts":posts,"crew":companions,"pending":target if defense else pending}))
+			"posts":posts,"crew":companions,"fronts":fronts.pack()}))
 		f.flush()
 		save_error = f.get_error()!=OK
 
@@ -74,8 +70,6 @@ func restore():
 		city.owners[i] = int(data.owners[i])
 	org.unpack(data.get("org",{}))
 	respect = int(data.respect)
-	pending = int(data.pending)
-	delay = 40
 	fallen = data.fallen
 	for npc in roster:
 		if npc.title in fallen:
@@ -96,6 +90,8 @@ func restore():
 				squad.append(npc)
 			elif city.gang(npc.block)!=npc.team:
 				relocate(npc)
+
+	fronts.restore(data.get("fronts",{}))
 
 func patrol(npc,i):
 	npc.block = i
@@ -123,6 +119,8 @@ func relocate(npc):
 func border(i):
 	if i<0 or city.gang(i)==org.team:
 		return false
+	if city.owners.count(org.team)==0:
+		return true
 	for j in city.CITY.blocks[i].adj:
 		if city.gang(j)==org.team:
 			return true
@@ -172,99 +170,25 @@ func follow(delta):
 			body.rotation.y = atan2(-dir.x,-dir.z)
 			body.position = body.position.move_toward(point,delta*11)
 
-func begin(i,defending):
-	if target>=0 or i<0:
-		return
-	target = i
-	defense = defending
-	clock = 65.0
-	hold = 0
-	var path = life.walkers[i*6+2].path
-	var candidates := []
-	for npc in roster:
-		if npc.role!="patrol" or npc.down>0 or npc.team==org.team:
-			continue
-		if not defending and npc.team!=city.gang(i):
-			continue
-		if npc.block==i or npc.block in city.CITY.blocks[i].adj:
-			candidates.append(npc)
-	candidates.sort_custom(func(a,b):
-		if (a.block==i)!=(b.block==i):
-			return a.block==i
-		return a.grudge!="" and b.grudge=="")
-	for npc in candidates.slice(0,3):
-		npc.role = "enemy"
-		npc.timer = 1.0+rivals.size()*0.35
-		npc.battle_path = path
-		npc.travel = path.get_closest_offset(npc.body.position)
-		rivals.append(npc)
-	if defending and rivals.is_empty():
-		finish(true)
-		return
-	life.say(("Defend" if defending else "Contest")+" #%d    •    %d rivals" % [i+1,rivals.size()])
-
-func finish(won):
-	var i = target
-	var result = "Retreated from #%d" % (i+1)
-	if won:
-		org.won(i)
-		city.owners[i] = org.team
-		result = ("Defended" if defense else "Captured")+" #%d    +10 respect" % (i+1)
-		if not defense:
-			pending = i
-			delay = 40
-			for npc in roster:
-				if npc.role=="patrol" and npc.block==i and npc.team!=org.team:
-					relocate(npc)
-			if org.team!=0:
-				org.local_recruit(i)
-			if not squad.is_empty():
-				var guard = squad.pop_back()
-				patrol(guard,i)
-				result += "    "+guard.title+" posted here"
-	elif defense and not rivals.is_empty():
-		city.owners[i] = rivals[0].team
-		result = "Lost #%d to " % (i+1)+city.GANGS[city.gang(i)]
-		for npc in roster:
-			if npc.role=="patrol" and npc.block==i and npc.team==org.team:
-				relocate(npc)
-	for npc in rivals:
-		patrol(npc,i if city.gang(i)==npc.team else npc.block)
-	rivals.clear()
-	shots.clear()
-	target = -1
-	defense = false
-	hold = 0
-	org.completed()
-	life.say(result)
-	save_state()
-
-func clear_line(a,b):
+func clear_line(a,b,driver=false):
 	var lift = Vector3.UP*1.3
-	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,[city.player.get_rid()])
+	var exclude: Array[RID] = [city.player.get_rid()]
+	if driver and life.riding!=null:
+		exclude.append(life.riding.body.get_rid())
+	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,exclude)
 	return city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
-func nearest(pos,group,radius):
-	var best = null
-	for npc in group:
-		if not npc.body.visible:
-			continue
-		var d = npc.body.position.distance_to(pos)
-		if d<radius and clear_line(pos,npc.body.position):
-			best = npc
-			radius = d
-	return best
-
-func launch(origin,direction,power,color,hostile=false):
+func launch(origin,direction,power,color,team):
 	if direction.length_squared()<0.00001:
 		return
 	flashes.append([origin+direction.normalized()*0.95,color,0.065])
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
-		"damage":power,"color":color,"hostile":hostile,"live":target>=0})
+		"damage":power,"color":color,"team":team})
 
 func damage(victim,power,impulse):
 	if victim==null:
 		hp = maxf(0,hp-power)
+		fronts.alerted = 5
 		return
 	if victim.role=="dead":
 		return
@@ -276,13 +200,16 @@ func damage(victim,power,impulse):
 		squad.erase(victim)
 		rivals.erase(victim)
 		fallen.append(victim.title)
-		org.death(victim)
-		life.say(victim.title+" fell on block #%d" % (target+1))
+		fronts.losses[victim.team] = fronts.losses.get(victim.team,0.0)+5
+		var block = victim.block
+		for i in city.blocks.size():
+			if fronts.inside(victim.body.position,i):
+				block = i
+				break
+		org.death(victim,block)
+		if victim.team==org.team or victim.body.position.distance_to(city.player.position)<45:
+			life.say(victim.title+" fell on block #%d" % (block+1))
 		save_state()
-
-func fire(origin,victim,power,color,hostile=false):
-	var end = city.player.position if victim==null else victim.body.position
-	launch(origin,end-origin,power,color,hostile)
 
 # Sweep each travelled segment. Moving targets can dodge after launch.
 func advance_shots(delta):
@@ -297,23 +224,23 @@ func advance_shots(delta):
 		var limit = distance if wall.is_empty() else start.distance_to(wall.position-lift)
 		var best = INF
 		var victim = null
-		if shot.live:
-			var group = squad.duplicate() if shot.hostile else rivals
-			if shot.hostile and life.riding==null and city.impact.stunned<=0:
-				group.append(null)
-			for person in group:
-				if person!=null and not person.body.visible:
+		for idx in range(-1,roster.size()):
+			var person = null if idx<0 else roster[idx]
+			if person==null:
+				if shot.team==org.team or not fronts.on_foot():
 					continue
-				var offset = (city.player.position if person==null else person.body.position)-start
-				var along = offset.dot(shot.dir)
-				var lateral = offset.length_squared()-along*along
-				if lateral>0.49:
-					continue
-				var half = sqrt(maxf(0,0.49-lateral))
-				var entry = maxf(0,along-half)
-				if along+half>=0 and entry<=limit and entry<best:
-					victim = person
-					best = entry
+			elif person.team==shot.team or not fronts.standing(person):
+				continue
+			var offset = (city.player.position if person==null else person.body.position)-start
+			var along = offset.dot(shot.dir)
+			var lateral = offset.length_squared()-along*along
+			if lateral>0.49:
+				continue
+			var half = sqrt(maxf(0,0.49-lateral))
+			var entry = maxf(0,along-half)
+			if along+half>=0 and entry<=limit and entry<best:
+				victim = person
+				best = entry
 		shot.time -= dt
 		shot.speed *= exp(-0.38*dt)
 		shot.pos = end
@@ -325,63 +252,18 @@ func advance_shots(delta):
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)
 
-func chase(npc,pos,delta):
-	var path = npc.battle_path
-	var body = npc.body
-	var point = path.sample_baked(npc.travel)
-	if body.position.distance_to(point)<0.2:
-		var length = path.get_baked_length()
-		var diff = wrapf(path.get_closest_offset(pos)-npc.travel,-length/2,length/2)
-		npc.travel = fposmod(npc.travel+clampf(diff,-delta*8,delta*8),length)
-		point = path.sample_baked(npc.travel)
-	var dir = point-body.position
-	body.rotation.y = atan2(-dir.x,-dir.z)
-	body.position = body.position.move_toward(point,delta*9)
-
 func shoot():
-	launch(city.player.position,city.aim,20,Color("ffdc73"))
+	launch(city.player.position,city.aim,20,Color("ffdc73"),org.team)
 	cooldown = 0.34
-
-func battle(delta):
-	var pos = city.player.position
-	clock -= delta
-	if clock<=0 or (not defense and city.district!=target and city.v(city.CITY.blocks[target].c).distance_to(pos)>130):
-		finish(false)
-		return
-	var on_foot = life.riding==null and city.impact.stunned<=0
-	for ally in squad:
-		if ally.down>0:
-			continue
-		ally.timer -= delta
-		if ally.timer<=0 and on_foot:
-			var enemy = nearest(ally.body.position,rivals,19)
-			if enemy!=null:
-				fire(ally.body.position,enemy,10,city.COLORS[org.team])
-				ally.timer = 0.85
-	for npc in rivals:
-		if npc.down>0:
-			continue
-		npc.timer -= delta
-		var origin = npc.body.position
-		var d = origin.distance_to(pos)
-		if not on_foot or d>21 or not clear_line(origin,pos):
-			chase(npc,pos,delta)
-		elif npc.timer<=0:
-			fire(origin,nearest(origin,squad,d),12,Color("ff684e"),true)
-			npc.timer = 1.25
-	if rivals.is_empty():
-		if city.district==target and on_foot:
-			hold += delta
-		else:
-			hold = 0
-		if hold>=4 or defense:
-			finish(true)
 
 func reset_player():
 	city.impact.recover_player()
 	life.reset()
-	if org.home>=0:
-		var path = life.walkers[org.home*6+2].path
+	var home = org.home
+	if home<0 and city.gang(16)!=org.team:
+		home = city.owners.find(org.team)
+	if home>=0:
+		var path = life.walkers[home*6+2].path
 		city.player.position = path.sample_baked(0)
 	trail.clear()
 	for npc in squad:
@@ -397,37 +279,26 @@ func tick(delta,firing):
 	if hp<=0:
 		if city.impact.stunned<=0:
 			city.impact.ragdoll(city.player.position,city.COLORS[org.team],Vector3(2,2,1),6)
-		if target>=0:
-			finish(false)
 		reset_player()
+		fronts.grace = 3.0
 		life.say("Downed    •    Back at home")
 		return
 	if city.impact.stunned>0:
 		recruit = false
-		challenge = false
 		firing = false
 	cooldown -= delta
 	follow(delta)
 	if recruit and life.riding==null:
 		enlist(available())
-	if challenge and target<0 and pending<0 and border(city.district) and life.riding==null:
-		begin(city.district,false)
 	recruit = false
-	challenge = false
-	if pending>=0:
-		delay -= delta
-		if delay<=0:
-			var block = pending
-			pending = -1
-			begin(block,true)
 	if firing and life.riding==null and cooldown<=0:
 		shoot()
-	if target>=0:
-		battle(delta)
-	else:
+	fronts.tick(delta)
+	if fronts.alerted<=0:
 		hp = minf(100,hp+delta*5)
 		for npc in squad:
-			npc.hp = minf(60,npc.hp+delta*4)
+			if npc.timer<=0:
+				npc.hp = minf(60,npc.hp+delta*4)
 	queue_redraw()
 
 func caption(pos,text,tint,font_size=14,width=-1):
@@ -460,13 +331,15 @@ func status():
 	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
 	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
 	var hint = ""
-	if pending>=0:
-		hint = "DEFEND   /   #%d     •     %ds" % [pending+1,ceili(delay)]
-	elif target>=0:
-		hint = ("DEFEND" if defense else "TAKE")+"   /   #%d    %ds     " % [target+1,ceili(clock)]
-		hint += "%d HOSTILE" % rivals.size() if rivals.size() else "HOLD   %.1fs" % (4-hold)
-	elif border(city.district) and life.riding==null:
-		hint = "[B]   Contest block #%d" % (city.district+1)
+	if fronts.focus>=0:
+		var f = fronts.battles[fronts.focus]
+		var action = "DEFEND" if f.owner==org.team else ("PUSH" if f.attack==org.team else city.GANGS[f.attack].left(8))
+		var state = "%.1f/%ds" % [f.held,fronts.hold_time] if f.held>0 else "Advancing"
+		hint = "%s   #%d   •   %s" % [action,f.block+1,state]
+		if f.held>0:
+			var origin = Vector2(size.x*0.5-130,55 if size.x>=800 else 124)
+			draw_rect(Rect2(origin,Vector2(260,5)),Color("162334"))
+			draw_rect(Rect2(origin,Vector2(260*f.held/fronts.hold_time,5)),city.COLORS[f.attack])
 	elif life.riding==null and squad.size()<2 and available()!=null:
 		hint = "[G]   Recruit "+available().title
 	if save_error:

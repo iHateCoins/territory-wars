@@ -42,19 +42,17 @@ func run():
 		verify(leaders[0].rank==4 and leaders[1].rank==3,"Boss and captain")
 	var boss = org.members(1)[0]
 	var heir = org.members(1)[1]
-	war.target = boss.block
 	war.damage(boss,80,Vector3.LEFT)
 	verify(heir.rank==4 and org.members(1)[1].rank==3,"Cascading promotions")
-	war.target = -1
 	var first = war.roster[32]
 	var second = war.roster[33]
 	war.enlist(first)
 	war.enlist(second)
 	org.won(14)
 	org.won(14)
-	war.pending = 14
-	verify(not org.found("Early",16),"Pending battle blocks defection")
-	war.pending = -1
+	war.fronts.alerted = 4
+	verify(not org.found("Early",16),"Active threat blocks defection")
+	war.fronts.alerted = 0
 	var before = scene.owners.duplicate()
 	ui.open()
 	await process_frame
@@ -68,11 +66,13 @@ func run():
 	verify(scene.owners==before and war.squad.size()==2 and first.team==3 and second.team==3,"Exactly one block and two original people")
 	verify(org.members(0)[0].rank==4 and org.members(3)[0].rank==3,"Both chains intact")
 	verify(war.border(15) and not war.border(16) and not war.border(14),"Dynamic borders")
-	war.begin(15,false)
-	verify(war.rivals.size()>0 and war.rivals[0].team==0,"Foundry now hostile")
-	war.finish(true)
+	war.fronts.start(16,15,true)
+	verify(war.fronts.battles[15].owner==0,"Foundry now hostile")
+	scene.player.position = scene.life.walkers[15*6+2].path.sample_baked(40)
+	scene.district = 15
+	war.fronts.update_front(war.fronts.battles[15],30.0)
 	verify(scene.gang(15)==3 and org.members(3).size()==3,"New recruit from captured block")
-	war.pending = -1
+	war.fronts.alerted = 0
 	war.save_state()
 	scene.free()
 	scene = spawn()
@@ -84,9 +84,7 @@ func run():
 	var rebel = org.members(2)[2]
 	rebel.ambition = 99
 	rebel.loyalty = 20
-	war.target = org.members(2)[0].block
 	war.damage(org.members(2)[0],90,Vector3.LEFT)
-	war.target = -1
 	org.completed()
 	verify(org.next_split>0 and scene.owners.count(4)==1,"NPC secession")
 	war.save_state()

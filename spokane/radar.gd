@@ -46,7 +46,7 @@ func _draw():
 	for road in roads:
 		draw_polyline(road,Color("617084"),3.2)
 	draw_set_transform(Vector2.ZERO)
-	var objective = war.target if war.target>=0 else war.pending
+	var objective = war.fronts.focus
 	if objective>=0:
 		var point = city.CITY.blocks[objective].c
 		var p = origin+Vector2(point[0],point[1])*ratio
@@ -62,7 +62,7 @@ func _draw():
 		var spot = npc.body.position
 		var p = origin+Vector2(spot.x,spot.z)*ratio
 		var tint = city.COLORS[npc.team]
-		if npc.role=="enemy":
+		if npc.team!=war.org.team and npc.role in ["assault","defend"]:
 			draw_circle(p,4,Color("ff4845"))
 		else:
 			draw_circle(p,3 if npc.role=="crew" else 2,tint)

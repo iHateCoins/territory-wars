@@ -1,0 +1,440 @@
+extends Node
+
+# Tune the pressure and pacing here. All clocks use unpaused simulation seconds.
+const STABILITY_MIN = 55
+const MIN_STRENGTH = 5
+const PLAN_INTERVAL = 18.0
+const REGROUP = 70.0
+const SIGHT = 23.0
+const SUPPORT_RADIUS = 145.0
+const MAX_SIDE = 4
+var war
+var city
+var battles = {}
+var rest = {}
+var losses = {}
+var links = {}
+var plan_in = 12.0
+var scan_in = 0.0
+var reserve_in = 75.0
+var checkpoint = 5.0
+var planning = true
+var grace = 0.0
+var alerted = 0.0
+var focus = -1
+var hold_time: float
+
+func setup(controller):
+	war = controller
+	city = war.city
+	hold_time = city.hold_seconds
+	for i in city.blocks.size():
+		for j in city.CITY.blocks[i].adj:
+			var shared = []
+			for a in city.blocks[i]:
+				if city.blocks[j].has(a):
+					shared.append(a)
+			var best = 0.0
+			var mid = (city.v(city.CITY.blocks[i].c)+city.v(city.CITY.blocks[j].c))*0.5
+			for a in shared:
+				for b in shared:
+					if a.distance_to(b)>best:
+						best = a.distance_to(b)
+						mid = city.v((a+b)*0.5)
+			links[Vector2i(i,j)] = mid
+
+func sidewalk(i):
+	return war.life.walkers[i*6+2].path
+
+func inside(pos,i):
+	return Geometry2D.is_point_in_polygon(Vector2(pos.x,pos.z),city.blocks[i])
+
+func standing(npc):
+	return npc.body.visible and npc.down<=0 and war.org.active(npc)
+
+func on_foot():
+	return war.life.riding==null and city.impact.stunned<=0 and war.hp>0 and grace<=0
+
+func stability(team):
+	var list = war.org.members(team)
+	if list.is_empty():
+		return 0
+	var loyalty = 0.0
+	for n in list:
+		loyalty += n.loyalty
+	var command = 20 if team==war.org.team and team!=0 else (list[0].leadership*0.25 if list[0].rank==4 else 0)
+	return clampi(roundi(20+loyalty/list.size()*0.7+command-losses.get(team,0.0)),0,100)
+
+func eligible(g):
+	if g==war.org.team and g!=0:
+		return false # The player commands their independent gang's offensives.
+	if rest.get(g,0.0)>0 or stability(g)<STABILITY_MIN:
+		return false
+	var ready = 0
+	for n in war.roster:
+		if n.team==g and n.role=="patrol" and standing(n) and n.hp>=30:
+			ready += 1
+	for f in battles.values():
+		if f.attack==g:
+			return false
+	return ready>=MIN_STRENGTH
+
+func nearby(team,source,goal):
+	var list = []
+	for n in war.roster:
+		if n.team!=team or n.role!="patrol" or not standing(n) or city.gang(n.block)!=team:
+			continue
+		if n.block!=source and n.block not in city.CITY.blocks[source].adj:
+			continue
+		if n.block==source or n.body.position.distance_to(goal)<SUPPORT_RADIUS:
+			list.append(n)
+	list.sort_custom(func(a,b): return a.body.position.distance_squared_to(goal)<b.body.position.distance_squared_to(goal))
+	return list
+
+func plan():
+	var best = -INF
+	var choice = null
+	var ready = {}
+	for i in city.blocks.size():
+		var g = city.gang(i)
+		if not ready.has(g):
+			ready[g] = eligible(g)
+		if not ready[g] or battles.has(i):
+			continue
+		for j in city.CITY.blocks[i].adj:
+			var d = city.gang(j)
+			if g==d or battles.has(j):
+				continue
+			var mid = links[Vector2i(i,j)]
+			var push = nearby(g,i,mid)
+			var guards = nearby(d,j,mid)
+			if push.size()<2 or push.size()+1<guards.size():
+				continue
+			var value = stability(g)-stability(d)*0.3+9*(mini(4,push.size())-mini(4,guards.size()))
+			if value>best:
+				choice = Vector2i(i,j)
+				best = value
+	if choice!=null:
+		start(choice.x,choice.y,false)
+
+# Traverse the patrol loop in the shorter direction before crossing the road.
+func along(route,path,from,to):
+	var a = path.get_closest_offset(from)
+	var length = path.get_baked_length()
+	var distance = wrapf(path.get_closest_offset(to)-a,-length/2,length/2)
+	for step in range(0,int(absf(distance)),4):
+		route.append(path.sample_baked(fposmod(a+step*signf(distance),length)))
+	route.append(path.sample_baked(fposmod(a+distance,length)))
+
+func assign(f,n):
+	var attacking = n.team==f.attack
+	var base = f.source if attacking else f.block
+	var route = []
+	var from = n.body.position
+	if n.block!=base:
+		var bridge = links.get(Vector2i(n.block,base),f.gate)
+		along(route,sidewalk(n.block),from,bridge)
+		from = bridge
+	along(route,sidewalk(base),from,f.gate)
+	var path = sidewalk(f.block)
+	var offset = path.get_closest_offset(f.gate)
+	var spread = (f.units.size()%4-1.5)*2.3
+	route.append(path.sample_baked(fposmod(offset+spread,path.get_baked_length())))
+	n.route = route
+	n.role = "assault" if attacking else "defend"
+	f.units.append(n)
+
+func reinforce(f):
+	for team in [f.attack,f.owner]:
+		var reserve = MAX_SIDE
+		for n in f.units:
+			if n.team==team and war.org.active(n):
+				reserve -= 1
+		var side = f.source if team==f.attack else f.block
+		if side<0:
+			continue
+		for n in nearby(team,side,f.gate):
+			if reserve<=0:
+				break
+			assign(f,n)
+			reserve -= 1
+
+func reclaim(i):
+	# A displaced player can establish a new foothold without a staging block.
+	var f = {"attack":war.org.team,"owner":city.gang(i),"block":i,"source":-1,
+		"gate":city.player.position,"units":[],"held":0.0,"elapsed":0.0,"entered":false,
+		"assist":0.0,"involved":true,"away":0.0}
+	battles[i] = f
+	reinforce(f)
+	war.org.record("Your crew is trying to reclaim #%d." % (i+1))
+	war.save_state()
+
+func start(src,i,player_led):
+	if battles.has(i) or not links.has(Vector2i(src,i)) or city.gang(src)==city.gang(i):
+		return
+	var f = {"attack":city.gang(src),"owner":city.gang(i),"block":i,"source":src,
+		"gate":links[Vector2i(src,i)],"units":[],"held":0.0,"elapsed":0.0,"entered":false,
+		"assist":0.0,"involved":player_led,"away":0.0}
+	battles[i] = f
+	reinforce(f)
+	war.org.record("%s pushed from #%d toward %s on #%d." % [city.GANGS[f.attack],src+1,city.GANGS[f.owner],i+1])
+	if war.org.team in [f.attack,f.owner]:
+		war.life.say("Border fight   •   "+city.GANGS[f.attack]+" → #%d" % (i+1))
+	war.save_state()
+
+func player_push():
+	var i = city.district
+	if i<0 or not on_foot() or battles.has(i) or not war.border(i):
+		return
+	if city.owners.count(war.org.team)==0:
+		reclaim(i)
+		return
+	var src = -1
+	var distance = INF
+	for j in city.CITY.blocks[i].adj:
+		if city.gang(j)==war.org.team:
+			var d = links[Vector2i(j,i)].distance_squared_to(city.player.position)
+			if d<distance:
+				distance = d
+				src = j
+	if src>=0:
+		start(src,i,true)
+
+func move_unit(n,delta):
+	if not standing(n) or n.route.is_empty():
+		return
+	var p = n.body.position
+	var dest = n.route[0]
+	var dir = dest-p
+	if dir.length()<0.35:
+		n.route.pop_front()
+		return
+	n.body.rotation.y = atan2(-dir.x,-dir.z)
+	n.body.position = p.move_toward(dest,delta*6)
+
+func resolve(f,taken):
+	var i = f.block
+	battles.erase(i)
+	var winner = f.attack if taken else f.owner
+	var loser = f.owner if taken else f.attack
+	rest[f.attack] = REGROUP
+	losses[loser] = losses.get(loser,0.0)+8.0
+	var result = city.GANGS[winner]+(" captured" if taken else " held")+" #%d" % (i+1)
+	if taken:
+		city.owners[i] = winner
+	for n in f.units:
+		if not war.org.active(n):
+			continue
+		n.role = "patrol"
+		if taken and n.team==winner and inside(n.body.position,i):
+			war.patrol(n,i)
+		elif city.gang(n.block)!=n.team:
+			war.relocate(n)
+		else:
+			n.offset = n.path.get_closest_offset(n.body.position)
+	if taken:
+		war.org.clear_post(i,loser)
+		if winner==war.org.team and winner!=0:
+			war.org.local_recruit(i)
+	if winner==war.org.team and f.involved and f.entered:
+		war.org.won(i)
+		result += "   +10 respect"
+		if taken and not war.squad.is_empty():
+			war.patrol(war.squad.pop_back(),i)
+	war.org.record(result)
+	war.org.completed()
+	if war.org.team in [winner,loser]:
+		war.life.say(result)
+	war.save_state()
+
+func update_front(f,delta):
+	var i = f.block
+	if city.gang(i)!=f.owner or (f.source>=0 and city.gang(f.source)!=f.attack):
+		resolve(f,false)
+		return
+	f.elapsed += delta
+	var present = false
+	var lead = null
+	var alive = false
+	var local = on_foot() and inside(city.player.position,i)
+	if local and war.org.team in [f.owner,f.attack]:
+		f.involved = true
+	if war.org.team==f.attack:
+		present = local
+		if local:
+			lead = city.player.position
+		alive = local
+		for ally in war.squad:
+			if standing(ally) and inside(ally.body.position,i):
+				present = true
+				lead = ally.body.position
+				alive = true
+	for n in f.units:
+		if not war.org.active(n):
+			continue
+		move_unit(n,delta)
+		if n.team==f.attack:
+			alive = true
+			if standing(n) and inside(n.body.position,i):
+				present = true
+				if lead==null:
+					lead = n.body.position
+	if not alive:
+		resolve(f,false)
+		return
+	if present:
+		# After crossing, defenders pursue the actual foothold along the sidewalk.
+		for guard in f.units:
+			if guard.team==f.owner and standing(guard) and guard.route.is_empty():
+				var p = guard.body.position
+				if p.distance_to(lead)>SIGHT or not war.clear_line(p,lead):
+					var path = sidewalk(i)
+					if p.distance_to(path.get_closest_point(lead))>3:
+						along(guard.route,path,p,lead)
+		f.entered = true
+		f.away = 0.0
+		f.held += delta
+		if f.held+0.00001>=hold_time:
+			resolve(f,true)
+			return
+	else:
+		f.held = 0.0
+		f.away += delta
+		if f.away>55:
+			resolve(f,false)
+			return
+	f.assist += delta
+	if f.assist>=7:
+		f.assist = 0
+		reinforce(f)
+
+func scan():
+	# Acquire visible hostiles independently of territorial ownership or orders.
+	var player_ok = on_foot() or war.life.riding!=null
+	var pos = city.player.position
+	var visible = []
+	war.rivals.clear()
+	for n in war.roster:
+		if standing(n):
+			visible.append(n)
+			if n.team!=war.org.team and n.body.position.distance_to(pos)<36:
+				war.rivals.append(n)
+	for n in visible:
+		if n.timer>0:
+			continue
+		var origin = n.body.position
+		var distance = SIGHT*SIGHT
+		var aim = null
+		if player_ok and n.team!=war.org.team and origin.distance_squared_to(pos)<distance and war.clear_line(origin,pos,true):
+			aim = pos
+			distance = origin.distance_squared_to(pos)
+			alerted = 4.0
+		for other in visible:
+			if other.team==n.team:
+				continue
+			var d = origin.distance_squared_to(other.body.position)
+			if d<distance and war.clear_line(origin,other.body.position):
+				aim = other.body.position
+				distance = d
+		if aim==null:
+			continue
+		var dir = aim-origin
+		n.body.rotation.y = atan2(-dir.x,-dir.z)
+		n.timer = 0.95 if n.role=="crew" else 1.3
+		n.wait = 0.6
+		war.launch(origin,dir,12,city.COLORS[n.team],n.team)
+
+func select_focus():
+	focus = -1
+	var best = INF
+	for f in battles.values():
+		var d = city.player.position.distance_to(f.gate)
+		if war.org.team not in [f.attack,f.owner]:
+			d += 2000
+		if f.block==city.district:
+			d -= 1000
+		if d<best:
+			focus = f.block
+			best = d
+
+func tick(delta):
+	grace = maxf(0,grace-delta)
+	alerted = maxf(0,alerted-delta)
+	for g in rest:
+		rest[g] = maxf(0,rest[g]-delta)
+	for g in losses:
+		losses[g] = maxf(0,losses[g]-delta*0.2)
+	for npc in war.roster:
+		npc.timer -= delta
+	scan_in -= delta
+	if scan_in<=0:
+		scan_in = 0.15
+		scan()
+	player_push()
+	if planning:
+		plan_in -= delta
+		reserve_in -= delta
+		if plan_in<=0:
+			plan_in = PLAN_INTERVAL
+			plan()
+		if reserve_in<=0:
+			reserve_in = 75
+			for g in city.GANGS.size():
+				if city.owners.count(g)>0 and war.org.members(g).size()<city.owners.count(g)*2:
+					for i in city.owners.size():
+						if city.gang(i)==g and i not in war.org.locals and not battles.has(i) and war.life.walkers[i*6+5].down<=0:
+							war.org.local_recruit(i,false,g)
+							war.save_state()
+							break
+	for f in battles.values():
+		update_front(f,delta)
+	select_focus()
+	checkpoint -= delta
+	if checkpoint<=0:
+		checkpoint = 5
+		if not battles.is_empty():
+			war.save_state()
+
+func local_fight():
+	for f in battles.values():
+		if war.org.team in [f.attack,f.owner] and (f.involved or f.block==city.district or f.source==city.district):
+			return true
+	return alerted>0
+
+func pack():
+	var fights = []
+	for f in battles.values():
+		var units = []
+		for n in f.units:
+			if war.org.active(n):
+				units.append([n.title,n.body.position.x,n.body.position.z,n.hp])
+		fights.append([f.source,f.block,f.held,f.entered,f.involved,units])
+	return {"fights":fights,"rest":rest,"losses":losses,"plan":plan_in,"reserve":reserve_in}
+
+func restore(data):
+	if data.is_empty():
+		return
+	plan_in = data.plan
+	reserve_in = data.reserve
+	for key in data.rest:
+		rest[int(key)] = data.rest[key]
+	for key in data.losses:
+		losses[int(key)] = data.losses[key]
+	for row in data.fights:
+		var src = int(row[0])
+		var i = int(row[1])
+		if src>=0 and city.gang(src)==city.gang(i):
+			continue
+		var f = {"attack":city.gang(src) if src>=0 else war.org.team,"owner":city.gang(i),"block":i,"source":src,
+			"gate":links.get(Vector2i(src,i),city.v(city.CITY.blocks[i].c)),"units":[],"held":row[2],"elapsed":0.0,"entered":row[3],
+			"assist":0.0,"involved":row[4],"away":0.0}
+		for entry in row[5]:
+			for n in war.roster:
+				if n.title==entry[0] and n.role=="patrol" and n.team in [f.attack,f.owner]:
+					n.body.position = Vector3(entry[1],0,entry[2])
+					n.hp = entry[3]
+					assign(f,n)
+					if inside(n.body.position,i):
+						n.route.clear()
+		battles[i] = f
+	select_focus()

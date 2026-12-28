@@ -1,5 +1,7 @@
 extends Node3D
 
+@export_range(1,180,1) var hold_seconds: float = 30.0
+
 const CITY = preload("city.gd").DATA
 const START = Vector3(351, 0, 380.0)
 const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"),Color("e773b5"),Color("6dbaff"),Color("d2ed75")]
@@ -214,7 +216,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     B   Contest\nM   Map     H   Roster     R   Reset     F3   Stats"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Hold enemy ground\nM   Map     H   Roster     R   Reset     F3   Stats"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -244,12 +246,10 @@ func _input(event):
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
 			release_trigger()
-		if event.keycode == KEY_R and impact.stunned<=0 and war.target<0 and not chart.visible:
+		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
 		if event.keycode == KEY_G and not chart.visible:
 			war.recruit = true
-		if event.keycode == KEY_B and not chart.visible:
-			war.challenge = true
 		if event.keycode==KEY_F1:
 			hud.visible = not hud.visible
 		if event.keycode == KEY_F3:
@@ -351,10 +351,16 @@ func draw_chart():
 		var edge = Color("ffcf5a") if war.border(i) else Color("101822")
 		if i==district:
 			edge = Color.WHITE
-		if i==war.target or i==war.pending:
+		if war.fronts.battles.has(i):
 			edge = Color("ff4455")
 		chart.draw_polyline(points,edge,3)
+		if war.fronts.battles.has(i):
+			var fight = war.fronts.battles[i]
+			var mid = origin+Vector2(fight.gate.x,fight.gate.z)*scale_factor
+			chart.draw_circle(mid,6,COLORS[fight.attack])
+			chart.draw_rect(Rect2(mid-Vector2(16,13),Vector2(32,4)),Color.BLACK)
+			chart.draw_rect(Rect2(mid-Vector2(16,13),Vector2(32*fight.held/war.fronts.hold_time,4)),COLORS[fight.attack])
 		var c = CITY.blocks[i].c
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   B to contest on foot   •   G to recruit   •   Left click to fire")
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Cross on foot and hold   •   G to recruit   •   Left click to fire")
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)

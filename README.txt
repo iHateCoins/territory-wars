@@ -1,4 +1,4 @@
-Territory Wars | M5.1 • Downtown Spokane
+Territory Wars | M5.2 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
 M5.1 • Motion and street HUD
@@ -9,7 +9,7 @@ are upper left, rank and territory upper right. F3 shows diagnostics.
 
 Player, crew and rival rounds travel at 46 m/s initially. They slow
 down in flight and expire after 1.55 s. Aim ahead of moving targets.
-Moving vehicles and buildings provide cover. Only active opponents
+Moving vehicles and buildings provide cover. Only rival gang members
 take bullet damage. The firing controls are unchanged.
 
 Vehicles transfer momentum and rotate on offset impacts. Traffic tries
@@ -45,34 +45,40 @@ Scope
 Routes are approximate, with no turn restrictions or traffic lights.
 Pedestrians have collision but route followers can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
-Street campaign
-G recruits a nearby friendly member on foot (up to two). They follow,
-ride with you and fire automatically. M shows gold borders along your territory.
-From spawn head east along 1st through block 16 to the north side of
-the street in #15. Stand near the sidewalk, then press B to contest it.
+Street campaign • M5.2
+All rival gangs fire on sight, including at one another. The player
+can shoot hostile members at any time. Cars and walls provide cover.
+G recruits a nearby friendly member on foot. Up to two can follow you.
+Aim with the mouse and hold left click to shoot. Vehicles cannot capture.
+On foot, enter a rival block next to your territory to launch a push.
+From #17, head east along 1st past #16 into #15 if it is still hostile.
+There is no contest key or automatic 40-second counterattack.
 
-Aim with the mouse independently of WASD. Left-click to shoot or hold
-for repeated fire. Shots travel over time and hit the first active
-rival in the line of fire. Outside a fight you can practice aiming
-without hurting anyone.
-Walls and cars block shots. Colored bars mark fighters. Dots at
-the screen edge point toward distant participants. Sprint is disabled
-at 30 HP or less. Health recovers between fights. In a car Space brakes.
-Clear the defenders and stay on foot inside the block for 4 seconds.
-Each conflict lasts up to 65 seconds. Going down returns you home.
-R is disabled during combat. M pauses the simulation.
+Opposing patrols converge on the shared street. Up to four local fighters
+per side respond, in addition to the player and crew. Keep at least one
+standing attacker inside the target for 30 continuous seconds. This can
+be you, your squad or NPC attackers. Defenders can fight inside the block.
+They must dislodge every attacker to reset progress. If all assailants
+are wiped out, the defenders keep ownership immediately. If none enter
+for 55 seconds the push expires. Change Hold Seconds on the Downtown
+root node in the Godot inspector. The HUD bar tracks the nearest fight
+involving your team first. M shows all fronts, with the attacking color
+at each crossing. H shows gang stability. Both menus pause the action.
 
-A victory adds 10 respect. If possible one companion stays as a guard.
-After 40 seconds neighboring survivors may counterattack. Defeat them
-or lose the block. You can recruit the guard again. While a response
-is pending you cannot start another fight. No hostile neighbors means
-no defense is required.
+NPCs weigh leadership, loyalty, casualties, available patrols and local
+numbers. Planned attacks need 55 stability and five healthy patrol members.
+The city checks for new offensives every 18 seconds after the first 12.
+Each attacker regroups for 70 seconds after a fight. A short-handed gang
+can recruit a civilian from an owned block every 75 seconds, once per
+block. The player's independent gang leaves offensive orders to the
+player. If you lose your last block, regain a foothold on foot.
+Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 
-Autosaves in user://spokane_m4.json record ownership, casualties,
-respect, companions, patrol assignments and pending defenses. Restarting
-returns you home. Position, health, vehicles and exact battle timing
-are temporary. M4 saves upgrade in place. Back up the old save before
-running M5 if you plan to switch back to M4.
+Earn 10 respect for a successful capture or defense you participated in.
+Autosaves retain roster changes, casualties, territory, and active fronts.
+The former scheduled counterattack is dropped on upgrade. The player
+returns home on reload. If no attackers are left on site, the hold resets.
+Cars, individual projectiles and player position are temporary.
 Rival reinforcements can cross scenery to reach their patrol loop.
 
 Organization and independence
@@ -87,7 +93,7 @@ can form. These transitions are triggered by campaign events.
 
 F introduces you to a member. G enlists them. Each adds one trust the
 first time. A shared victory also adds one. At two trust they will follow.
-At 20 respect with two followers, finish any pending defense, then stand
+At 20 respect with two followers, leave local combat, then stand
 on the Foundry block you want on foot. Press H. Review the two names
 (current crew have priority), enter your name and confirm the split.
 The split autosaves. You become boss of a gold gang and take just that

@@ -59,8 +59,6 @@ func run():
 	var far = war.roster[1]
 	near.body.position = pos+Vector3.LEFT*8
 	far.body.position = pos+Vector3.LEFT*12
-	war.rivals = [far,near]
-	war.target = 14
 	scene.aim = Vector3.LEFT
 	war.shoot()
 	war.advance_shots(0.09)

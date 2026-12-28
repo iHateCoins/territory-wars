@@ -197,7 +197,7 @@ func strike(npc,velocity):
 		return
 	if not npc.body.visible or npc.grace>0 or npc.down>0:
 		return
-	if npc.member and npc.role=="enemy" and city.life.riding!=null:
+	if npc.member and npc.team!=city.war.org.team and city.life.riding!=null:
 		city.war.damage(npc,speed*3.5,impulse)
 		if npc.role=="dead":
 			return

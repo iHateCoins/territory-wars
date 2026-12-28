@@ -61,7 +61,6 @@ func run():
 	var contact = player.move_and_collide(Vector3.FORWARD*1.4,true)
 	verify(contact!=null and contact.get_collider()==npc.hit,"Player collides with pedestrians")
 	var victim = scene.war.roster[0]
-	scene.war.target = 14
 	scene.war.damage(victim,90,Vector3.RIGHT*2)
 	verify(impact.dolls.size()==1 and victim.role=="dead" and victim.title in scene.war.fallen,"Combat death and casualty")
 	impact.update(9)

@@ -96,13 +96,13 @@ func recruited(npc):
 		npc.served = true
 		bond(npc,"Joined your crew.")
 
-func death(npc):
+func death(npc,block):
 	var was_boss = npc.rank==4
-	record(npc.title+" fell on #%d." % (war.target+1),npc)
+	record(npc.title+" fell on #%d." % (block+1),npc)
 	for other in members(npc.team):
 		if other.friend==npc.title:
 			other.grudge = npc.title
-			other.history.push_front("Lost "+npc.title+" on #%d." % (war.target+1))
+			other.history.push_front("Lost "+npc.title+" on #%d." % (block+1))
 	fill(npc.team)
 	if was_boss:
 		for candidate in members(npc.team):
@@ -113,14 +113,14 @@ func death(npc):
 				break
 
 # Convert a real civilian slot, preserving the size of the street population.
-func local_recruit(i,restoring=false):
-	if i in locals or team==0:
+func local_recruit(i,restoring=false,g=-1):
+	if i in locals:
 		return
 	var npc = war.life.walkers[i*6+5]
 	locals.append(i)
 	npc.member = true
 	npc.title = war.life.NAMES[i]+" Reed"
-	npc.team = team
+	npc.team = team if g<0 else g
 	npc.role = "patrol"
 	npc.rank = 0
 	npc.hp = 60.0
@@ -132,13 +132,13 @@ func local_recruit(i,restoring=false):
 	npc.met = false
 	npc.wins = 0
 	npc.history = []
-	npc.friend = "You"
+	npc.friend = "You" if npc.team==team else city.GANGS[npc.team]
 	npc.grudge = ""
 	war.roster.append(npc)
 	recolor(npc)
 	if not restoring:
 		record(npc.title+" joined from block #%d." % (i+1),npc)
-		fill(team)
+		fill(npc.team)
 
 func won(i):
 	for npc in war.squad:
@@ -155,7 +155,7 @@ func won(i):
 func loyal():
 	var list = []
 	for npc in members(team):
-		if npc.trust>=2:
+		if npc.trust>=2 and npc.role in ["crew","patrol"] and npc.down<=0:
 			list.append(npc)
 	list.sort_custom(func(a,b):
 		var sa = (10 if a.role=="crew" else 0)+a.trust
@@ -166,7 +166,7 @@ func loyal():
 func reason(i):
 	if team!=0:
 		return "You lead "+city.GANGS[team]+"."
-	if war.target>=0 or war.pending>=0:
+	if war.fronts.local_fight():
 		return "Resolve the current conflict first."
 	if war.respect<20:
 		return "Reach Lieutenant at 20 respect."
@@ -257,7 +257,7 @@ func completed():
 			fill(g)
 	conflicts += 1
 	split()
-	if team!=0 and city.gang(home)!=team:
+	if team!=0 and (home<0 or city.gang(home)!=team):
 		home = city.owners.find(team)
 
 func pack():
