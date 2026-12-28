@@ -1,6 +1,14 @@
 Territory Wars | M5 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
+M2.1 visual pass on M5
+Directional sun and cool ambient light, building cutaways, storefronts,
+roof equipment, curbs, lamps, bins and crossing marks are visual details.
+The cutaway reveals the player through nearby architecture. Walls still
+block shots and movement. F3 shows runtime stats. Check the starting
+street, then head east to the first crossing and north along the wall.
+Test all zoom levels, including while driving, and check shadow quality.
+
 First steps
 At block 17 press F to meet Moe Vale, then F again for a follow-up.
 Press E for the nearby red car. W drives forward, S slows and reverses,
@@ -77,6 +85,7 @@ godot --headless --fixed-fps 600 -s spokane/check_living.gd
 godot --headless -s spokane/check_war.gd
 godot --headless -s spokane/check_aim.gd
 godot --headless -s spokane/check_org.gd
+godot --headless -s spokane/check_visual.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/

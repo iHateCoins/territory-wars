@@ -8,6 +8,8 @@ var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var model := Node3D.new()
 var legs := []
+var decor = preload("streetscape.gd").new()
+var buildings_mat := ShaderMaterial.new()
 var batch := SurfaceTool.new()
 var hud := Label.new()
 var chart := Control.new()
@@ -37,6 +39,8 @@ func polygon(points):
 	return result
 
 func tri(a,b,c,color):
+	var normal = (b-a).cross(c-a).normalized()
+	batch.set_normal(normal if normal!=Vector3.ZERO else Vector3.UP)
 	batch.set_color(color)
 	for point in [a,b,c]:
 		batch.add_vertex(point)
@@ -49,14 +53,18 @@ func strip(a,b,width,color):
 	var side = (b-a).normalized().cross(Vector3.UP)*width*0.5
 	quad(a-side,b-side,b+side,a+side,color)
 
-func finish_batch(solid=false):
+func finish_batch(solid=false,architecture=true):
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.mesh = batch.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh_node.material_override = mat
+	if architecture:
+		if buildings_mat.shader==null:
+			buildings_mat.shader = preload("district.gdshader")
+			buildings_mat.set_shader_parameter("architecture",true)
+		mesh_node.material_override = buildings_mat
+	else:
+		var paving := ShaderMaterial.new()
+		paving.shader = preload("district.gdshader")
+		mesh_node.material_override = paving
 	add_child(mesh_node)
 	if solid:
 		var body := StaticBody3D.new()
@@ -69,35 +77,20 @@ func finish_batch(solid=false):
 	batch = SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-func streets():
-	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	quad(Vector3.ZERO,Vector3(1126,0,0),Vector3(1126,0,667),Vector3(0,0,667),Color("76787a"))
-	for line in CITY.roads:
-		for j in range(1,line.size()):
-			var a = v(line[j-1],0.035)
-			var b = v(line[j],0.035)
-			var axis = (b-a).normalized()
-			strip(a-axis*2,b+axis*2,16,Color("aaa499"))
-			var lift := Vector3.UP*0.04
-			a += lift
-			b += lift
-			strip(a-axis*2,b+axis*2,11,Color("363d48"))
-			for k in range(0,int(a.distance_to(b)),6):
-				var start = a+axis*k+lift
-				strip(start,start+axis*2.7,0.16,Color("e2bd72"))
-	finish_batch()
-
 func buildings():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2147
+	var roofs = [Color("515f69"),Color("827e76"),Color("677677"),Color("59616b"),Color("796e63")]
+	decor.rng.seed = 792
 	for footprint in CITY.buildings:
 		var poly = polygon(footprint)
+		var roof = roofs[decor.rng.randi_range(0,roofs.size()-1)]
 		var indices = Geometry2D.triangulate_polygon(poly)
 		var floors = rng.randi_range(2,6)
 		var up = Vector3.UP*(floors*3.1)
 		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][rng.randi_range(0,3)]
 		for j in range(0,indices.size(),3):
-			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,Color("535961"))
+			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,roof)
 		for j in poly.size():
 			var a = v(poly[j])
 			var b = v(poly[j-1])
@@ -110,19 +103,26 @@ func buildings():
 	for footprint in CITY.buildings:
 		var poly = polygon(footprint)
 		var floors = rng.randi_range(2,6)
-		rng.randi_range(0,3)
+		var style = rng.randi_range(0,3)
+		decor.rooftop(self,poly,floors*3.1)
 		for j in poly.size():
 			var a = v(poly[j])
 			var b = v(poly[j-1])
 			var axis = (b-a).normalized()
-			var normal = axis.cross(Vector3.UP)*0.055
+			var outward = axis.cross(Vector3.UP)
+			if Geometry2D.is_point_in_polygon(Vector2((a.x+b.x)*0.5+outward.x*0.1,(a.z+b.z)*0.5+outward.z*0.1),poly):
+				outward = -outward
+			var normal = outward*0.055
+			if a.distance_to(b)>12:
+				decor.frontage(self,a,b,outward,style+j)
 			for k in range(1,int(a.distance_to(b))-2,4):
 				for level in floors:
 					var base = a+axis*k+Vector3.UP*(level*3.1+0.8)
-					for side in [normal,-normal]:
-						var p = base+side
-						var q = p+axis*1.8
-						quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if (j+k+level)%7==0 else Color("263641"))
+					if level==0 and a.distance_to(b)>12 and abs(k+0.9-a.distance_to(b)*0.5)<2:
+						continue
+					var p = base+normal
+					var q = p+axis*1.8
+					quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if (j+k+level)%7==0 else Color("263641"))
 	finish_batch()
 
 func part(pos,size,color):
@@ -139,7 +139,8 @@ func part(pos,size,color):
 	return part_node
 
 func _ready():
-	streets()
+	decor.lighting(self)
+	decor.roads(self)
 	buildings()
 	for block in CITY.blocks:
 		blocks.append(polygon(block.poly))
@@ -161,6 +162,11 @@ func _ready():
 	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
 	for sign_value in [-1,1]:
 		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
+	for side in [-1,1]:
+		part(Vector3(side*0.46,1.29,-0.27),Vector3(0.23,0.35,0.59),Color("254542"))
+		part(Vector3(side*0.4,1.3,-0.61),Vector3(0.2,0.26,0.22),Color("af7152"))
+	part(Vector3(0,1.57,0.24),Vector3(0.76,0.18,0.15),Color("233343"))
+	part(Vector3(0,2.33,-0.04),Vector3(0.13,0.03,0.48),Color("fff0a6"))
 	# A short barrel makes the facing direction readable from overhead.
 	part(Vector3(0.24,1.36,-0.65),Vector3(0.19,0.22,0.94),Color("222b35"))
 	add_child(life)
@@ -194,9 +200,18 @@ func _ready():
 	layer.add_child(hud)
 	layer.add_child(directory)
 	directory.setup(self)
-	hud.position = Vector2(14,14)
-	hud.add_theme_font_size_override("font_size",17)
-	hud.add_theme_constant_override("outline_size",7)
+	hud.position = Vector2(12,12)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color("101a25ed")
+	panel.border_color = Color("f4d273")
+	panel.border_width_left = 3
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
+	panel.content_margin_top = 7
+	panel.content_margin_bottom = 7
+	hud.add_theme_stylebox_override("normal",panel)
+	hud.add_theme_font_size_override("font_size",15)
+	hud.add_theme_constant_override("outline_size",0)
 	hud.add_theme_color_override("font_outline_color",Color("111822"))
 	print("Loaded ",blocks.size()," blocks and ",CITY.buildings.size()," footprints")
 
@@ -283,6 +298,7 @@ func _physics_process(delta):
 	var pos = player.position
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
+	buildings_mat.set_shader_parameter("focus",pos)
 	var here := Vector2(pos.x,pos.z)
 	district = -1
 	for j in blocks.size():
@@ -295,7 +311,9 @@ func _physics_process(delta):
 	var controls = "W/S  Drive & reverse     A/D  Steer" if life.riding!=null else "WASD  Walk     Shift  Run"
 	if life.riding==null and war.hp<=30:
 		controls = "WASD  Wounded • Walk only"
-	hud.text = "SPOKANE    •    "+location+"\n"+controls+"     M  Territories     Wheel  Zoom     R  Reset     F3  Stats    H  Roster\nMap © OpenStreetMap contributors · ODbL"
+	hud.text = "SPOKANE    /    "+location+"\n"+controls+"     M  Map     H  Roster     F3  Stats\n© OpenStreetMap contributors · ODbL"
+	if life.debug:
+		counter.text += "\nWheel  Zoom     R  Reset"
 	if chart.visible:
 		chart.queue_redraw()
 	else:
