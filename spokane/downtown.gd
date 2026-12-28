@@ -1,7 +1,7 @@
 extends Node3D
 
 const CITY = preload("city.gd").DATA
-const START = Vector3(351, 0, 383.0)
+const START = Vector3(351, 0, 380.0)
 const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff")]
 const GANGS = ["Foundry", "Signal", "Violet Club"]
 var player := CharacterBody3D.new()
@@ -15,6 +15,9 @@ var blocks := []
 var zoom := 44.0
 var stride := 0.0
 var district := 16
+var life = preload("living.gd").new()
+var prompt := Label.new()
+var counter := Label.new()
 
 func v(p, h=0.0):
 	return Vector3(p[0], h, p[1])
@@ -136,6 +139,7 @@ func _ready():
 		blocks.append(polygon(block.poly))
 	add_child(player)
 	player.position = START
+	player.collision_mask = 3
 	player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -150,6 +154,9 @@ func _ready():
 	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
 	for sign_value in [-1,1]:
 		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
+	model.scale = Vector3.ONE*1.45
+	add_child(life)
+	life.populate(self)
 	add_child(camera)
 	camera.current = true
 	camera.fov = 49
@@ -159,6 +166,17 @@ func _ready():
 	layer.add_child(marker)
 	marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	marker.draw.connect(func(): marker.draw_arc(marker.size*0.5, 15, 0, TAU, 40, Color("ffdf73"), 2, true))
+	layer.add_child(prompt)
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	prompt.offset_bottom = -28
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	prompt.add_theme_color_override("font_color",Color("ffe18e"))
+	prompt.add_theme_font_size_override("font_size",19)
+	prompt.add_theme_constant_override("outline_size",8)
+	layer.add_child(counter)
+	counter.position = Vector2(14,96)
+	counter.add_theme_constant_override("outline_size",6)
 	layer.add_child(chart)
 	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chart.draw.connect(draw_chart)
@@ -175,7 +193,11 @@ func _input(event):
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
 		if event.keycode == KEY_R:
-			player.position = START
+			life.reset()
+		if event.keycode == KEY_F3:
+			life.debug = not life.debug
+		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
+			life.request = event.keycode
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = maxf(32,zoom-4)
@@ -189,15 +211,24 @@ func gang(i):
 func _physics_process(delta):
 	var x = int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
 	var z = int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
-	var direction := Vector3(x,0,z).normalized()
-	player.velocity = direction*(10 if Input.is_key_pressed(KEY_SHIFT) else 5)
-	player.move_and_slide()
-	player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
-	if direction:
-		model.rotation.y = atan2(-direction.x,-direction.z)
-		stride += delta*player.velocity.length()*2.4
-	for j in 2:
-		legs[j].rotation.x = sin(stride)*0.6*(1 if j else -1) if direction else 0
+	if chart.visible:
+		x = 0
+		z = 0
+	elif life.riding==null:
+		var direction := Vector3(x,0,z).normalized()
+		player.velocity = direction*(10 if Input.is_key_pressed(KEY_SHIFT) else 5)
+		player.move_and_slide()
+		player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
+		if direction:
+			model.rotation.y = atan2(-direction.x,-direction.z)
+			stride += delta*player.velocity.length()*2.4
+		for j in 2:
+			legs[j].rotation.x = sin(stride)*0.6*(1 if j else -1) if direction else 0
+	if not chart.visible:
+		prompt.text = life.tick(delta,x,z)
+	counter.visible = life.debug
+	if life.debug:
+		counter.text = "%d FPS    %d draws    %d people    %d cars    X %.1f  Z %.1f" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),life.walkers.size()+1,life.cars.size(),player.position.x,player.position.z]
 	var pos = player.position
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
@@ -210,7 +241,8 @@ func _physics_process(delta):
 	var location = "Outside territory"
 	if district>=0:
 		location = "#%02d   %s   /   %s" % [district+1,CITY.blocks[district].name,GANGS[gang(district)]]
-	hud.text = "SPOKANE    •    "+location+"\nWASD  Walk     Shift  Run     M  Territories     Wheel  Zoom     R  Reset\nMap © OpenStreetMap contributors · ODbL"
+	var controls = "W/S  Drive & reverse     A/D  Steer" if life.riding!=null else "WASD  Walk     Shift  Run"
+	hud.text = "SPOKANE    •    "+location+"\n"+controls+"     M  Territories     Wheel  Zoom     R  Reset     F3  Stats\nMap © OpenStreetMap contributors · ODbL"
 	if chart.visible:
 		chart.queue_redraw()
 

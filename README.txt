@@ -1,13 +1,29 @@
-Territory Wars | Spokane walk test
-Existing Godot 4 project
-Copy only the spokane folder alongside your project.godot. Open spokane/downtown.tscn and press F6. No changes to project settings are needed.
-Standalone
-Extract this archive into a separate folder and import project.godot. Press F5.
+Territory Wars | M3 • Downtown Spokane
+Open project.godot in Godot 4 and press F5.
 
-WASD moves. Hold Shift to run. Scroll to zoom. M toggles territory view. R returns you to Jefferson and 1st, block 17.
-Teal is Foundry, orange is Signal, purple is Violet Club. Yellow marks your position.
-The map shows initial ownership only. No strategic save import, pedestrians or combat yet. Heights and materials are invented. Geometry uses exterior outlines, so courtyards and some passages may be blocked.
-Tested headlessly in Godot 4.8. Run godot --headless -s spokane/check.gd from the project directory for collision checks.
+First steps
+At block 17 press F to meet Moe Vale, then F again for a follow-up.
+Press E for the nearby red car. W drives forward, S slows and reverses,
+A/D steer and Space brakes. Stop and press E to step out.
+
+On foot, WASD walks and Shift runs. E enters a nearby parked vehicle.
+F talks to the nearest person. Teal caps identify Foundry, orange Signal
+and purple Violet Club. NPCs remember a conversation until you quit.
+M pauses street motion and toggles the territory map. Yellow marks you.
+Scroll to zoom. F3 shows runtime stats. R returns you to block 17 and
+restores the car you are currently driving to its original parking space.
+
+Scope
+28 moving cars follow local loops, with 28 more parked along curbs.
+112 civilians walk between stops and 56 crew members occupy their blocks.
+Routes are approximate, with no turn restrictions or traffic lights.
+Pedestrians have no physical collision and can clip scenery. Vehicles
+collide with buildings and cars. Heights and materials are invented.
+Territory ownership is static. No save import, succession or combat yet.
+
+Headless checks (Godot 4.8)
+godot --headless -s spokane/check.gd
+godot --headless --fixed-fps 600 -s spokane/check_living.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
