@@ -19,7 +19,7 @@ func quota(count):
 	return roundi(count*0.30)
 
 func spawn_slot(i,j,member):
-	var route = life.walkers[i*6+2].path
+	var route = life.paths[i]
 	var color = life.world.COLORS[life.world.gang(i)] if member else Color(["ca9c84","889bbc","c3b985","7d8177"][j%4])
 	var body = life.appearance(false,color,member)
 	life.add_child(body)
@@ -29,7 +29,7 @@ func spawn_slot(i,j,member):
 		offset = fposmod(offset+15,route.get_baked_length())
 		body.position = route.sample_baked(offset)
 	life.walkers.append({"body":body,"path":route,"offset":offset,"block":i,"member":member,
-		"title":life.NAMES[(j*3+i)%28]+" "+str(100*(i+1)+j),"coat":color,"pace":1.55*(1 if j%2 else -1),
+		"title":life.NAMES[(j*3+i)%life.NAMES.size()]+" B"+str(i+1)+"-"+str(j),"coat":color,"pace":1.55*(1 if j%2 else -1),
 		"wait":0.0,"left":23.0,"met":false,"anchor":false})
 
 func populate(sim):
@@ -37,12 +37,8 @@ func populate(sim):
 	life.add_child(dead_view)
 	dead_view.hide()
 	for i in life.world.blocks.size():
-		var poly = life.world.blocks[i]
-		var area = 0.0
-		for j in poly.size():
-			area += poly[j-1].cross(poly[j])*0.5
-		# Synthetic residents, with the largest downtown blocks capped at 100.
-		var count = clampi(roundi(absf(area)/200.0),30,100)
+		# The street simulation requires two guards and four civilian slots.
+		var count = life.world.geo.street_count(i)
 		totals.append(count)
 		quotas.append(quota(count))
 		civilians.append([])
@@ -58,12 +54,12 @@ func populate(sim):
 		npc.hp = 60.0 if npc.member else 30.0
 		npc.ready = 0.0
 		if not npc.member:
-			npc.title = life.NAMES[(idx*13)%28]+" "+str(4000+idx)
+			npc.title = life.NAMES[(idx*13)%life.NAMES.size()]+" C"+str(idx)
 			civilians[npc.block].append(npc)
 
 func identity():
 	next_id += 1
-	return life.NAMES[next_id%28]+" "+str(next_id)
+	return life.NAMES[next_id%life.NAMES.size()]+" "+str(next_id)
 
 func refresh_civilian(n):
 	n.title = identity()
@@ -269,3 +265,4 @@ func balance():
 				continue
 			pending.erase(n)
 			replace_member(n,war.city.gang(i),i)
+

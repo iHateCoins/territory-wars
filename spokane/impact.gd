@@ -17,8 +17,8 @@ func setup(world):
 	ground.collision_mask = 0
 	var floor_shape = CollisionShape3D.new()
 	floor_shape.shape = BoxShape3D.new()
-	floor_shape.shape.size = Vector3(1300,1,800)
-	ground.position = Vector3(563,-0.42,334)
+	floor_shape.shape.size = Vector3(city.geo.size.x+120,1,city.geo.size.y+120)
+	ground.position = Vector3(city.geo.size.x/2,-0.42,city.geo.size.y/2)
 	ground.add_child(floor_shape)
 	add_child(ground)
 	var capsule = CapsuleShape3D.new()
@@ -148,7 +148,7 @@ func landing(point):
 	for r in [0,1,2,3,4,5]:
 		for k in (1 if r==0 else 8):
 			var candidate = Vector3(point.x,0,point.z)+Vector3.RIGHT.rotated(Vector3.UP,k*TAU/8)*r
-			candidate = candidate.clamp(Vector3(1,0,1),Vector3(1125,0,666))
+			candidate = city.geo.clamp_point(candidate)
 			query.transform = Transform3D(Basis.IDENTITY,candidate+Vector3.UP*1.05)
 			if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
 				return candidate
@@ -266,3 +266,4 @@ func sweep(car,velocity,dt):
 				npc.body.position += velocity*dt
 			else:
 				strike(npc,velocity,car==city.life.riding)
+

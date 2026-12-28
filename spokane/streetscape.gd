@@ -70,7 +70,7 @@ func roads(w):
 		if edges[point].size()>=3:
 			junctions[point] = edges[point].keys()
 	w.batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	w.quad(Vector3.ZERO,Vector3(1126,0,0),Vector3(1126,0,667),Vector3(0,0,667),Color("747771"))
+	w.quad(Vector3.ZERO,Vector3(w.geo.size.x,0,0),Vector3(w.geo.size.x,0,w.geo.size.y),Vector3(0,0,w.geo.size.y),Color("747771"))
 	for line in w.CITY.roads:
 		var progress = 0.0
 		for j in range(1,line.size()):
@@ -164,3 +164,4 @@ func frontage(w,a,b,outer,index):
 	var top = p+y*2.8
 	var tint = [Color("38786f"),Color("bc583f"),Color("c39348"),Color("405477")][index%4]
 	w.quad(top-axis*2,top+axis*2,top+axis*2+outer*1.35-y*0.4,top-axis*2+outer*1.35-y*0.4,tint)
+

@@ -108,7 +108,7 @@ func make_car(path,offset,index,parked):
 
 func populate(city):
 	world = city
-	rng.seed = 981
+	rng.seed = world.profile.seed ^ 2998
 	for i in world.blocks.size():
 		var poly = world.blocks[i]
 		var lane = route(poly,1.85)
@@ -118,7 +118,7 @@ func populate(city):
 		if minf(lane.get_baked_length(),walk.get_baked_length())<30 or curb.get_baked_length()<30:
 			continue
 		var start = world.START
-		var special = i==16
+		var special = i==world.geo.start_block
 		var traffic_start = closest(lane,start+Vector3(18,0,0)) if special else lane.get_baked_length()*rng.randf()
 		make_car(lane,traffic_start,i+1,false)
 		# Use a straight curb away from the turning area at intersections.
@@ -139,7 +139,7 @@ func populate(city):
 			var offset = closest(walk,start+Vector3(-2,0,0)) if special and j==0 else walk.get_baked_length()*(j+0.35)/6
 			person.position = walk.sample_baked(offset)
 			walkers.append({"coat":color,"body":person,"path":walk,"offset":offset,"block":i,"member":member,
-				"title":NAMES[i]+(" Vale" if j==0 else " Park") if member else "Local",
+				"title":NAMES[i%NAMES.size()]+(" Vale" if j==0 else " Park")+("" if i<NAMES.size() else " "+str(i+1)) if member else "Local",
 				"wait":0.0,"pace":rng.randf_range(1.15,1.85)*(-1 if j%2 else 1),
 				"left":rng.randf_range(18,54),"met":false,"anchor":special and j==0})
 
@@ -216,7 +216,7 @@ func integrate(car,delta):
 			receiver.spin = clampf(receiver.spin+torque*0.09,-3,3)
 			receiver.sliding = true
 		body.move_and_collide(hit.get_remainder().slide(n))
-	var limited = body.position.clamp(Vector3(3,0,3),Vector3(1123,0,664))
+	var limited = world.geo.clamp_point(body.position,3)
 	if limited!=body.position:
 		car.motion *= -0.2
 		body.position = limited
@@ -359,3 +359,4 @@ func tick(delta,x,z):
 	if riding!=null:
 		prompt = "[Space] Brake     [E] Exit when stopped"
 	return message if remaining>0 else prompt
+

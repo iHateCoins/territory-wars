@@ -33,7 +33,7 @@ func setup(world):
 		roads.append(points)
 
 	# The offscreen viewport renders once per ownership change, in world units.
-	atlas.size = Vector2i(1128,668)
+	atlas.size = Vector2i(world.geo.size.ceil())+Vector2i(2,1)
 	atlas.world_2d = World2D.new()
 	atlas.disable_3d = true
 	atlas.transparent_bg = true
@@ -103,3 +103,4 @@ func _draw():
 	draw_rect(Rect2(Vector2.ONE,size-Vector2.ONE*2),Color("8394a7"),false,2)
 	draw_rect(Rect2(4,4,18,20),INK)
 	draw_string(ThemeDB.fallback_font,Vector2(8,19),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
+

@@ -100,15 +100,12 @@ func run():
 	await physics_frame
 	verify(scene.war.org.members(4)[0].rank==4,"NPC leader restored")
 	scene.free()
-	var legacy = {"owners":before,"respect":30,"pending":-1,"fallen":[boss.title],"posts":{},"crew":[first.title]}
-	legacy.owners[16] = 0
+	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	data.erase("format")
 	var file = FileAccess.open(PATH,FileAccess.WRITE)
-	file.store_string(JSON.stringify(legacy))
+	file.store_string(JSON.stringify(data))
 	file.close()
-	scene = spawn()
-	await physics_frame
-	verify(scene.war.org.team==0 and scene.war.squad.size()==1 and scene.war.org.rank_name()=="Recruit","M4 migration")
-	verify(scene.war.org.members(1)[0].rank==4 and scene.war.org.members(1)[0].title!=boss.title,"M4 vacancy filled")
-	scene.free()
+	verify(preload("war.gd").read_slot(PATH,preload("geography.gd").SPOKANE)==null,"Missing version rejected")
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)
+

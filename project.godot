@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="Territory Wars"
-run/main_scene="res://spokane/downtown.tscn"
+run/main_scene="res://spokane/main.tscn"
 [rendering]
 renderer/rendering_method="gl_compatibility"
+

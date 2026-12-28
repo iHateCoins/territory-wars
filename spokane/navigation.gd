@@ -8,7 +8,7 @@ var interiors = {}
 
 func build(world):
 	city = world
-	grid.region = Rect2i(0,0,564,334)
+	grid.region = Rect2i(Vector2i.ZERO,Vector2i((city.geo.size/STEP).floor())+Vector2i.ONE)
 	grid.cell_size = Vector2.ONE*STEP
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -19,8 +19,8 @@ func build(world):
 			var rect = Rect2(poly[0],Vector2.ZERO)
 			for v in poly:
 				rect = rect.expand(v)
-			for y in range(maxi(0,floori(rect.position.y/STEP)),mini(334,ceili(rect.end.y/STEP)+1)):
-				for x in range(maxi(0,floori(rect.position.x/STEP)),mini(564,ceili(rect.end.x/STEP)+1)):
+			for y in range(maxi(0,floori(rect.position.y/STEP)),mini(grid.region.size.y,ceili(rect.end.y/STEP)+1)):
+				for x in range(maxi(0,floori(rect.position.x/STEP)),mini(grid.region.size.x,ceili(rect.end.x/STEP)+1)):
 					if Geometry2D.is_point_in_polygon(Vector2(x,y)*STEP,poly):
 						grid.set_point_solid(Vector2i(x,y))
 
@@ -132,3 +132,4 @@ func flank(start,goal,side):
 	if not clear(goal,point):
 		point = goal
 	return path(start,point)
+

@@ -2,8 +2,11 @@ extends Node3D
 
 @export_range(1,180,1) var hold_seconds: float = 30.0
 
-const CITY = preload("city.gd").DATA
-const START = Vector3(351, 0, 380.0)
+const Geography = preload("geography.gd")
+var profile = Geography.SPOKANE
+var geo
+var CITY
+var START: Vector3
 const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"),Color("e773b5"),Color("6dbaff"),Color("d2ed75")]
 var GANGS = ["Foundry", "Signal", "Violet Club", "", "", "", ""]
 var player := CharacterBody3D.new()
@@ -21,7 +24,7 @@ var chart := Control.new()
 var blocks := []
 var zoom := 44.0
 var stride := 0.0
-var district := 16
+var district := -1
 var aim := Vector3.FORWARD
 var click_position = null
 var trigger := false
@@ -84,19 +87,17 @@ func finish_batch(solid=false,architecture=true):
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 func buildings():
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2147
 	var roofs = [Color("515f69"),Color("827e76"),Color("677677"),Color("59616b"),Color("796e63")]
-	decor.rng.seed = 792
+	decor.rng.seed = profile.seed ^ 2939
 	for id in CITY.buildings.size():
 		batch.set_uv(Vector2(id,0))
 		var poly = polygon(CITY.buildings[id])
 		var roof = roofs[decor.rng.randi_range(0,roofs.size()-1)]
 		var indices = Geometry2D.triangulate_polygon(poly)
-		var floors = rng.randi_range(2,6)
+		var floors = geo.buildings[id].floors
 		var up = Vector3.UP*(floors*3.1)
 		occlusion.register(poly,up.y)
-		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][rng.randi_range(0,3)]
+		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][geo.buildings[id].style]
 		for j in range(0,indices.size(),3):
 			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,roof)
 		for j in poly.size():
@@ -107,12 +108,11 @@ func buildings():
 			strip(a+up+Vector3.UP*0.04,b+up+Vector3.UP*0.04,0.55,Color("c3b6a4"))
 	finish_batch(true)
 	# Windows are decorative and excluded from collision.
-	rng.seed = 2147
 	for id in CITY.buildings.size():
 		batch.set_uv(Vector2(id,1))
 		var poly = occlusion.footprints[id]
-		var floors = rng.randi_range(2,6)
-		var style = rng.randi_range(0,3)
+		var floors = geo.buildings[id].floors
+		var style = geo.buildings[id].style
 		decor.rooftop(self,poly,floors*3.1)
 		for j in poly.size():
 			var a = v(poly[j])
@@ -149,12 +149,15 @@ func part(pos,size,color):
 	return part_node
 
 func _ready():
+	geo = Geography.new(profile)
+	CITY = profile.data
+	START = geo.spawn
+	district = geo.start_block
+	blocks = geo.blocks
+	owners = geo.owners.duplicate()
 	decor.lighting(self)
 	decor.roads(self)
 	buildings()
-	for block in CITY.blocks:
-		blocks.append(polygon(block.poly))
-		owners.append(0 if block.c[0]<515 else (1 if block.c[0]<835 else 2))
 	add_child(player)
 	player.position = START
 	player.collision_mask = 7
@@ -224,7 +227,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -314,7 +317,7 @@ func _physics_process(delta):
 		var pace = 10 if Input.is_key_pressed(KEY_SHIFT) and war.hp>30 else 5
 		player.velocity = direction*pace
 		player.move_and_slide()
-		player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
+		player.position = geo.clamp_point(player.position)
 		if direction:
 			stride += delta*player.velocity.length()*2.4
 		for j in 2:
@@ -346,8 +349,8 @@ func _physics_process(delta):
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS if not chart.visible and life.riding==null else Input.CURSOR_ARROW)
 
 func draw_chart():
-	var scale_factor = min(chart.size.x/1150.0,(chart.size.y-100)/680.0)
-	var origin = (chart.size-Vector2(1126,667)*scale_factor)*0.5+Vector2(0,45)
+	var scale_factor = maxf(0.01,minf((chart.size.x-24)/geo.size.x,(chart.size.y-130)/geo.size.y))
+	var origin = (chart.size-geo.size*scale_factor)*0.5+Vector2(0,45)
 	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("101822ee"))
 	for i in blocks.size():
 		var points = PackedVector2Array()
@@ -372,4 +375,37 @@ func draw_chart():
 		if scale_factor>0.65:
 			chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-20,18),"%d / %d" % [life.pop.quotas[i],life.pop.totals[i]],HORIZONTAL_ALIGNMENT_CENTER,40,10)
 	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Hold and clear on foot   •   G to recruit   •   Gang / population")
+	draw_properties(origin,scale_factor)
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)
+
+func draw_properties(origin,factor):
+	var mouse = chart.get_local_mouse_position()
+	var pos = (mouse-origin)/factor
+	var block = geo.locate(pos)
+	if block<0:
+		return
+	var selected = -1
+	for id in geo.by_block[block]:
+		var shape = occlusion.footprints[id]
+		var hover = Geometry2D.is_point_in_polygon(pos,shape)
+		var points = PackedVector2Array()
+		for p in shape:
+			points.append(origin+p*factor)
+		chart.draw_colored_polygon(points,Color("ffda64bd") if hover else Color("09122055"))
+		if hover:
+			selected = id
+	var title = "#%02d   %s" % [block+1,CITY.blocks[block].name]
+	var info = "%d buildings    /    %d residents" % [geo.by_block[block].size(),life.pop.totals[block]]
+	var detail = "Hover a footprint to inspect estimates"
+	if selected>=0:
+		var record = geo.buildings[selected]
+		title = "#%02d    /    Building %03d" % [block+1,selected+1]
+		info = "%d m² footprint    /    %d floors" % [roundi(record.area),record.floors]
+		detail = "Est. %d m² total    /    %d housing slots" % [roundi(record.floor_area),record.capacity]
+	var at = Vector2(mouse.x+20 if mouse.x+314<chart.size.x else mouse.x-310,clampf(mouse.y-40,0,maxf(0,chart.size.y-86)))
+	at.x = maxf(0,at.x)
+	chart.draw_rect(Rect2(at,Vector2(290,82)),Color("091420f8"))
+	chart.draw_rect(Rect2(at,Vector2(3,82)),Color("ffda64"))
+	for j in 3:
+		chart.draw_string(ThemeDB.fallback_font,at+Vector2(13,22+22*j),[title,info,detail][j],HORIZONTAL_ALIGNMENT_LEFT,270,14,Color("ffda64") if j==0 else Color.WHITE)
+

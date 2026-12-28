@@ -1,5 +1,33 @@
-Territory Wars | M5.8 • Downtown Spokane
+Territory Wars | M5.9 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
+
+M5.9 • Campaign menu and map foundations
+F5 opens the title. Use the mouse or arrows and Enter. New game starts
+fresh and replaces the autosave after confirmation. Continue opens the
+autosave. Load game restores your manual checkpoint. Escape pauses play
+or closes the roster first. Save game writes a separate manual checkpoint.
+Returning to the title or exiting updates only the autosave. Dates are
+local month-day and time. Saves live in the Godot user data directory as
+territory_auto.json and territory_manual.json. The border drill is separate.
+
+Save compatibility is not a priority during development, including early
+post-beta builds. Skip migration work unless explicitly requested. Bump
+the format or map version when the layout or simulation changes.
+
+Press M and hover a block, then a building, to inspect simulated capacity.
+Spokane has footprints without surveyed floor counts or occupancy.
+Building estimates are fictional. Only footprints centered in playable
+blocks contribute residents. No download is required.
+
+Map profiles in spokane/geography.gd hold identity, version, seed, extent
+in metres, source data and optional spawn and territory anchors. Imported
+blocks need a valid sidewalk loop, adjacency indices, center and name.
+Optional data.attributes uses string footprint indices and OSM-style tags
+including id, building:levels, building:use and building:flats. Stable IDs
+key conversions separately from source geometry. Unmapped IDs use the
+profile and footprint index. Increment the version when reordering them.
+Conversion estimates are available to future gameplay code. Live property
+conversion, influence rules and location search are still planned.
 
 M5.8 • Attacking a block
 Gang reinforcements approach at three points along the border. Once
@@ -149,9 +177,9 @@ Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 
 Earn 10 respect for a successful capture or defense you participated in.
 Autosaves retain roster changes, casualties, territory, and active fronts.
-The former scheduled counterattack is dropped on upgrade. The player
-returns home on reload. If no attackers are left on site, the hold resets.
-Cars, individual projectiles and player position are temporary.
+Checkpoints restore player position, health, zoom and the occupied car
+at rest. Patrols and traffic are rebuilt. Projectiles and temporary physics
+are cleared. A hold resets when no attackers remain on site.
 Combatants pursue through open lots and route around buildings using A*.
 
 Organization and independence
@@ -159,8 +187,7 @@ H pauses play and opens your roster. Esc resumes. Pick a faction from
 the dropdown and a person to inspect their post, rank, friend, trust
 and history. The right column records succession, defections and deaths.
 Vacancies give you a chance at the next rank. Reputation improves the
-odds without changing your rank directly. M5.2 saves keep the rank
-previously displayed. Leadership, loyalty, ambition and victories
+odds without changing your rank directly. Leadership, loyalty, ambition and victories
 affect NPC selection. An ambitious member passed over after a
 boss dies can split off with a block and a friend. Up to three NPC gangs
 can form. These transitions are triggered by campaign events.
@@ -175,6 +202,9 @@ one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualt
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
+godot --headless --fixed-fps 60 -s spokane/check_menu.gd
+godot --headless --fixed-fps 60 -s spokane/check_geography.gd
+godot --headless --fixed-fps 60 -s spokane/check_drill.gd
 godot --headless -s spokane/check.gd
 godot --headless --fixed-fps 600 -s spokane/check_living.gd
 
@@ -191,3 +221,4 @@ godot --headless --fixed-fps 60 -s spokane/check_impact.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+

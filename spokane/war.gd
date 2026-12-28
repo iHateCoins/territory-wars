@@ -2,7 +2,12 @@ extends Control
 
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
-const SAVE = "user://spokane_m4.json"
+const SAVE = "user://territory_auto.json"
+const FORMAT = 6
+const Geography = preload("geography.gd")
+var initial = null
+var fresh = false
+var restored = false
 var org = preload("organization.gd").new()
 var city
 var life
@@ -40,10 +45,11 @@ func setup(world):
 	org.setup(self)
 	add_child(fronts)
 	fronts.setup(self)
-	restore()
+	if not fresh:
+		restore()
 	for g in city.GANGS.size():
 		org.fill(g,false)
-	if org.team!=0 or city.gang(16)!=org.team or fronts.battles.has(16):
+	if not restored and (org.team!=0 or city.gang(city.geo.start_block)!=org.team or fronts.battles.has(city.geo.start_block)):
 		reset_player()
 
 var writer = Thread.new()
@@ -66,7 +72,12 @@ func snapshot():
 		posts[npc.title] = npc.block
 		if npc.role=="crew":
 			companions.append(npc.title)
-	return {"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
+	var pos = city.player.position
+	var car = life.cars.find(life.riding)
+	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
+	return {"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
+		"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
+		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
 
 static func write_snapshot(path,data):
@@ -94,12 +105,66 @@ func save_state(background=false):
 	save_error = not write_snapshot(save_path,data)
 	dirty = save_error
 
+static func read_slot(path,profile):
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return null
+	var parser = JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path))!=OK:
+		return null
+	var data = parser.data
+	if typeof(data)!=TYPE_DICTIONARY or data.get("format")!=FORMAT:
+		return null
+	var key = data.get("map")
+	if not key is Array or key.size()!=3 or key[0]!=profile.id or key[1]!=profile.version or key[2]!=profile.seed:
+		return null
+	for field in ["org","fronts","posts","population","properties"]:
+		if not data.get(field) is Dictionary:
+			return null
+	for field in ["owners","crew","fallen","player"]:
+		if not data.get(field) is Array:
+			return null
+	if data.owners.size()!=profile.data.blocks.size() or data.player.size()!=6 or not data.has("respect"):
+		return null
+	if not data.org.has_all(["rank","team","names","people","events","grievances","home","conflicts","next_split"]):
+		return null
+	if not data.org.names is Array or not data.org.people is Dictionary:
+		return null
+	if not data.population.has_all(["slots","serial","losses","arrivals","archive"]) or not data.fronts.has_all(["plan","reserve","rest","losses","fights"]):
+		return null
+	if not data.population.slots is Array or not data.fronts.fights is Array:
+		return null
+	for row in data.population.slots:
+		if not row is Array or row.size()!=2 or not row[0] is String:
+			return null
+	for value in data.player+data.owners+data.posts.values():
+		if not (value is float or value is int):
+			return null
+	for owner in data.owners:
+		if owner<0 or owner>=data.org.names.size():
+			return null
+	for post in data.posts.values():
+		if post<0 or post>=data.owners.size():
+			return null
+	return data
+
 func restore():
-	if save_path.is_empty() or not FileAccess.file_exists(save_path):
+	var data = initial if initial!=null else read_slot(save_path,city.profile)
+	initial = null
+	if data==null or data.population.slots.size()!=life.walkers.size():
 		return
-	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if typeof(data)!=TYPE_DICTIONARY or data.get("owners",[]).size()!=city.blocks.size():
-		return
+	restored = true
+	city.geo.conversions = data.properties
+	var p = data.player
+	city.player.position = city.geo.clamp_point(Vector3(p[0],0,p[1]))
+	hp = p[2]
+	city.zoom = p[3]
+	if p[4]>=0 and p[4]<life.cars.size():
+		life.riding = life.cars[int(p[4])]
+		life.riding.body.position = city.player.position
+		life.riding.body.rotation.y = p[5]
+		city.player.hide()
+		city.player.collision_mask = 0
+		city.player.collision_layer = 0
 	for i in city.owners.size():
 		city.owners[i] = int(data.owners[i])
 	life.pop.unpack(data.get("population",{}))
@@ -119,16 +184,12 @@ func restore():
 				npc.body.position = path.sample_baked(path.get_baked_length()*0.6)
 				patrol(npc,post)
 			if npc.title in data.get("crew",[]):
-				if not data.has("org"):
-					org.recruited(npc)
 				npc.role = "crew"
 				npc.body.position = city.player.position+Vector3(2+squad.size(),0,0)
 				squad.append(npc)
 			elif city.gang(npc.block)!=npc.team:
 				relocate(npc)
 
-	if not data.has("population"):
-		life.pop.balance()
 	fronts.restore(data.get("fronts",{}))
 
 func patrol(npc,i):
@@ -205,7 +266,7 @@ func crew_goal(n,j,lanes,reserved):
 		if offset.length()<2.1 or offset.length()>5.3:
 			continue
 		var point = pos+offset
-		if point.x<1 or point.z<1 or point.x>1125 or point.z>666:
+		if point.x<1 or point.z<1 or point.x>city.geo.size.x-1 or point.z>city.geo.size.y-1:
 			continue
 		var lot = fronts.territory(point)
 		if lot>=0 and lot!=here and city.gang(lot)!=org.team:
@@ -369,16 +430,16 @@ func reset_player():
 	city.impact.recover_player()
 	life.reset()
 	var home = org.home
-	if home<0 and city.gang(16)!=org.team:
+	if home<0 and city.gang(city.geo.start_block)!=org.team:
 		home = city.owners.find(org.team)
-	if fronts.battles.has(home) or (home<0 and fronts.battles.has(16)):
+	if fronts.battles.has(home) or (home<0 and fronts.battles.has(city.geo.start_block)):
 		home = -1
 		for i in city.owners.size():
 			if city.gang(i)==org.team and not fronts.battles.has(i):
 				home = i
 				break
 		if home<0:
-			city.player.position = city.v(city.CITY.blocks[16].poly[0])
+			city.player.position = city.v(city.CITY.blocks[city.geo.start_block].poly[0])
 	if home>=0:
 		city.player.position = life.paths[home].sample_baked(0)
 	for npc in squad:
@@ -456,7 +517,7 @@ func status():
 	var right = size.x-width-16
 	plate(Vector2(right,16),width,62,accent)
 	caption(Vector2(right+13,40),city.GANGS[org.team].to_upper(),accent,16,width-92)
-	caption(Vector2(right+width-72,40),"%02d / 28" % city.owners.count(org.team),Color.WHITE,15)
+	caption(Vector2(right+width-72,40),"%02d / %d" % [city.owners.count(org.team),city.blocks.size()],Color.WHITE,15)
 	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
 	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
 	var hint = ""
@@ -495,7 +556,7 @@ func status():
 		caption(radar.position+Vector2(10,-50),"%d RESIDENTS   /   %d GANG" % [life.pop.totals[i],life.pop.quotas[i]],muted,11,radar.size.x-12)
 	plate(radar.position-Vector2(0,44),radar.size.x,44,tint)
 	caption(radar.position+Vector2(10,-26),loc,Color.WHITE,13,radar.size.x-14)
-	caption(radar.position+Vector2(10,-8),city.GANGS[city.gang(city.district)].to_upper() if city.district>=0 else "SPOKANE",tint,12,radar.size.x-14)
+	caption(radar.position+Vector2(10,-8),city.GANGS[city.gang(city.district)].to_upper() if city.district>=0 else city.profile.name.to_upper(),tint,12,radar.size.x-14)
 	draw_rect(Rect2(16,size.y-32,244,22),Color("0c1421df"))
 	caption(Vector2(22,size.y-16),"© OpenStreetMap contributors · ODbL",muted,11)
 	if life.riding!=null:
@@ -541,3 +602,4 @@ func _draw():
 		draw_line(tail,point,Color(shot.color,0.35),4,true)
 		draw_line(tail,point,shot.color,1.7,true)
 		draw_circle(point,2,Color.WHITE)
+

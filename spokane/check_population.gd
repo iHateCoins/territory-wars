@@ -85,24 +85,13 @@ func run():
 	await physics_frame
 	check(city.war.org.player_rank==rank_before and city.war.respect==125,"Career and reputation restored")
 	check(city.war.roster[victim.index].title==resident and fallen in city.war.fallen and city.life.pop.civilian_losses==1,"Casualties and replacements restored")
-	var legacy = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	legacy.erase("population")
-	legacy.org.erase("rank")
-	legacy.org.locals = [16]
-	legacy.org.people["Moe Reed"] = legacy.org.people["Moe Vale"].duplicate()
-	legacy.org.people["Moe Reed"].trust = 3
-	legacy.org.people["Moe Reed"].rank = 0
 	city.free()
+	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	data.map[1] += 1
 	var file = FileAccess.open(PATH,FileAccess.WRITE)
-	file.store_string(JSON.stringify(legacy))
+	file.store_string(JSON.stringify(data))
 	file.close()
-	city = SCENE.instantiate()
-	city.war.save_path = PATH
-	root.add_child(city)
-	city.set_physics_process(false)
-	await physics_frame
-	check(city.war.org.rank_name()=="Captain" and city.war.respect==125,"M5.2 career preserved")
-	check(city.war.roster.any(func(n):return n.title=="Moe Reed" and n.trust==3),"Legacy local recruit retained")
-	city.free()
+	check(preload("war.gd").read_slot(PATH,preload("geography.gd").SPOKANE)==null,"Incompatible map rejected")
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)
+

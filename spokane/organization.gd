@@ -16,6 +16,7 @@ var lottery = RandomNumberGenerator.new()
 func setup(controller):
 	war = controller
 	city = war.city
+	lottery.seed = city.profile.seed
 	for i in war.roster.size():
 		var npc = war.roster[i]
 		npc.index = i
@@ -287,16 +288,7 @@ func unpack(data):
 	conflicts = int(data.conflicts)
 	grievances = data.grievances
 	next_split = int(data.next_split)
-	if data.has("rank"):
-		player_rank = int(data.rank)
-	else:
-		# M5.2 displayed a computed rank. Preserve it once on migration.
-		player_rank = 4 if team!=0 else clampi(int(war.respect/10.0),0,3)
-		for block in data.get("locals",[]):
-			for n in war.roster:
-				if n.block==int(block) and n.slot>=city.blocks.size()*6:
-					n.title = war.life.NAMES[int(block)]+" Reed"
-					break
+	player_rank = int(data.rank)
 	for npc in war.roster:
 		if not data.people.has(npc.title):
 			npc.team = city.gang(npc.block)
@@ -310,3 +302,4 @@ func unpack(data):
 		for key in ["history","grudge","met","served"]:
 			npc[key] = saved[key]
 	apply_colors()
+

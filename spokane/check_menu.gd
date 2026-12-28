@@ -1,0 +1,95 @@
+extends SceneTree
+
+var app
+var failed = false
+
+func verify(value,label):
+	print(label,"   ",value)
+	failed = failed or not value
+
+func press(id):
+	var b = app.buttons[id]
+	verify(b.visible and not b.disabled,id+" available")
+	b.grab_focus()
+	for down in [true,false]:
+		var event = InputEventKey.new()
+		event.keycode = KEY_ENTER
+		event.pressed = down
+		root.push_input(event)
+	await process_frame
+	await process_frame
+
+func escape():
+	var e = InputEventKey.new()
+	e.keycode = KEY_ESCAPE
+	e.pressed = true
+	root.push_input(e)
+	await process_frame
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	app = preload("main.tscn").instantiate()
+	app.auto_path = "user://check_menu_auto.json"
+	app.manual_path = "user://check_menu_manual.json"
+	for path in [app.auto_path,app.manual_path]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	root.add_child(app)
+	await process_frame
+	verify(app.buttons.new.has_focus() and app.buttons.load.disabled,"New install")
+	await press("new")
+	verify(app.city!=null and not paused and not app.screen.visible,"New campaign")
+	app.city.geo.conversions["test"] = "clubhouse"
+	app.city.war.respect = 104
+	app.city.war.fronts.plan_in = 42.0
+	app.city.war.hp = 63
+	app.city.zoom = 60
+	app.city.player.position = Vector3(533,0,384)
+	app.city.trigger = true
+	await escape()
+	var hp = app.city.war.hp
+	await physics_frame
+	await physics_frame
+	verify(paused and not app.city.trigger and app.city.war.fronts.plan_in==42.0,"Escape pauses simulation")
+	await press("save")
+	verify(app.buttons.load.disabled==false and app.notice.text.contains("complete"),"Manual stored")
+	await escape()
+	verify(not paused,"Escape resumes")
+	app.city.war.respect = 207
+	await escape()
+	await press("main")
+	verify(app.city==null and app.buttons["continue"].has_focus(),"Main menu")
+	await press("continue")
+	verify(app.city.war.respect==207,"Autosave is current")
+	await escape()
+	await press("load")
+	await press("cancel")
+	verify(app.city.war.respect==207,"Cancel load")
+	await press("load")
+	await press("accept")
+	verify(app.city.war.respect==104 and app.city.zoom==60 and app.city.player.position.distance_to(Vector3(533,0,384))<0.25 and absf(app.city.war.hp-hp)<1,"Manual rollback")
+	await escape()
+	await press("main")
+	await press("new")
+	await press("accept")
+	verify(app.city.war.respect==0,"Fresh campaign ignores old save")
+	await escape()
+	await press("main")
+	await press("load")
+	await press("accept")
+	verify(app.city.war.respect==104 and app.city.geo.conversions.get("test")=="clubhouse","Manual survives new game")
+	var car = app.city.life.cars[1]
+	app.city.life.riding = car
+	app.city.player.position = car.body.position
+	await escape()
+	await press("main")
+	await press("continue")
+	verify(app.city.life.riding==app.city.life.cars[1] and not app.city.player.visible,"Driving restored")
+	await escape()
+	await press("main")
+	for path in [app.auto_path,app.manual_path]:
+		DirAccess.remove_absolute(path)
+	app.free()
+	quit(1 if failed else 0)
