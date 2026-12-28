@@ -223,7 +223,6 @@ func found(label,i):
 		war.squad.append(npc)
 	clear_post(i,0)
 	fill(team)
-	war.trail.clear()
 	war.life.pop.balance()
 	apply_colors()
 	record("You founded "+label+" on #%d." % (i+1))

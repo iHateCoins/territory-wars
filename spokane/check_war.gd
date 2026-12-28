@@ -29,8 +29,15 @@ func fresh(reload=false):
 	ai.planning = false
 	await physics_frame
 
+func withdraw_enemies(f):
+	for n in war.roster:
+		if n.team!=f.attack and (ai.inside(n.body.position,f.block) or n in f.units):
+			n.body.position = world.v(world.CITY.blocks[f.block].poly[0])
+			n.route = []
+
 func run():
 	await fresh()
+	world.player.position = Vector3(351,0,385)
 	var enemy = war.roster[0]
 	war.roster[32].body.position = world.player.position+Vector3.RIGHT*8
 	enemy.body.position = world.player.position+Vector3.LEFT*6
@@ -54,8 +61,8 @@ func run():
 	world.district = 14
 	world.player.position = Vector3(534,0,379)
 	ai.player_push()
-	verify(ai.battles.is_empty(),"Walking across a border is peaceful")
-	ai.provoke(war.roster[28])
+	verify(ai.battles.is_empty(),"Road is neutral")
+	world.player.position = Vector3(533,0,378)
 	ai.player_push()
 	var f = ai.battles[14]
 	var attackers = f.units.filter(func(n): return n.role=="assault")
@@ -74,7 +81,15 @@ func run():
 		ai.update_front(f,0.05)
 	verify(world.gang(14)==1,"29.95 seconds is not a capture")
 	ai.update_front(f,0.05)
-	verify(world.gang(14)==0 and ai.battles.is_empty() and war.respect==10,"Continuous 30-second hold")
+	verify(world.gang(14)==1 and f.remaining>0,"Surviving defenders stop capture after 30 seconds")
+	withdraw_enemies(f)
+	var third = war.org.members(2)[0]
+	third.body.position = Vector3(533,0,378)
+	ai.update_front(f,0.05)
+	verify(f.remaining==1 and world.gang(14)==1,"One unassigned third-party enemy blocks capture")
+	third.body.position = Vector3(533,0,384)
+	ai.update_front(f,0.05)
+	verify(world.gang(14)==0 and ai.battles.is_empty() and war.respect==10,"Clear block wins after continuous hold")
 	await fresh()
 	ai.start(15,14,false)
 	f = ai.battles[14]
@@ -116,6 +131,7 @@ func run():
 	war.roster[0].body.position = world.START
 	ai.provoke(war.roster[0])
 	ai.player_push()
+	withdraw_enemies(ai.battles[16])
 	ai.update_front(ai.battles[16],30.0)
 	verify(world.gang(16)==0,"Last-block recovery")
 	await fresh()
@@ -127,6 +143,7 @@ func run():
 	ai.hold_time = 2
 	world.player.position = Vector3(533,0,378)
 	world.district = 14
+	withdraw_enemies(ai.battles[14])
 	ai.update_front(ai.battles[14],2)
 	verify(world.gang(14)==0 and ai.battles.has(8),"Tunable hold and independent resolution")
 	if FileAccess.file_exists(PATH):

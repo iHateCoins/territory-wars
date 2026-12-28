@@ -73,6 +73,10 @@ func run():
 	verify(war.fronts.battles[15].owner==0,"Foundry now hostile")
 	scene.player.position = scene.life.walkers[15*6+2].path.sample_baked(40)
 	scene.district = 15
+	for n in war.roster:
+		if n.team!=org.team and (war.fronts.inside(n.body.position,15) or n.role=="defend"):
+			n.body.position = Vector3(521,0,350)
+			n.route = []
 	war.fronts.update_front(war.fronts.battles[15],30.0)
 	verify(scene.gang(15)==3 and org.members(3).size()==scene.life.pop.quotas[16]+scene.life.pop.quotas[15],"New recruit from captured block")
 	war.fronts.alerted = 0

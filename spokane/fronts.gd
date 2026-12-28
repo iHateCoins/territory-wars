@@ -13,6 +13,10 @@ var cells = {}
 var war
 var city
 var battles = {}
+var lots = []
+var tiles = {}
+const CURB = 5.5
+const TILE = 40.0
 var rest = {}
 var losses = {}
 var links = {}
@@ -34,6 +38,19 @@ func setup(controller):
 	hold_time = city.hold_seconds
 	nav.build(city)
 	for i in city.blocks.size():
+		# The asphalt extends 5.5 m each side of the road centerline.
+		var shapes = Geometry2D.offset_polygon(city.blocks[i],-CURB,Geometry2D.JOIN_MITER)
+		lots.append(shapes)
+		for poly in shapes:
+			var bounds = Rect2(poly[0],Vector2.ZERO)
+			for p in poly:
+				bounds = bounds.expand(p)
+			for x in range(floori(bounds.position.x/TILE),floori(bounds.end.x/TILE)+1):
+				for y in range(floori(bounds.position.y/TILE),floori(bounds.end.y/TILE)+1):
+					var key = Vector2i(x,y)
+					if not tiles.has(key):
+						tiles[key] = []
+					tiles[key].append(i)
 		for j in city.CITY.blocks[i].adj:
 			var shared = []
 			for a in city.blocks[i]:
@@ -52,7 +69,18 @@ func sidewalk(i):
 	return war.life.paths[i]
 
 func inside(pos,i):
-	return Geometry2D.is_point_in_polygon(Vector2(pos.x,pos.z),city.blocks[i])
+	if i>=0:
+		for poly in lots[i]:
+			if Geometry2D.is_point_in_polygon(Vector2(pos.x,pos.z),poly):
+				return true
+	return false
+
+func territory(pos):
+	var tile = Vector2i(floori(pos.x/TILE),floori(pos.z/TILE))
+	for i in tiles.get(tile,[]):
+		if inside(pos,i):
+			return i
+	return -1
 
 func standing(npc):
 	return npc.body.visible and npc.down<=0 and war.org.active(npc)
@@ -283,13 +311,12 @@ func update_incidents(delta):
 			move_unit(n,delta)
 
 func player_push():
-	var i = city.district
+	var i = territory(city.player.position)
 	if i<0 or not on_foot() or battles.has(i) or not war.border(i):
 		return
 	var team = city.gang(i)
-	if not incidents.has(team) or incidents[team].block!=i:
-		return
-	end_incident(team)
+	if incidents.has(team) and incidents[team].block==i:
+		end_incident(team)
 	if city.owners.count(war.org.team)==0:
 		reclaim(i)
 		return
@@ -349,6 +376,39 @@ func resolve(f,taken):
 		war.life.say(result)
 	war.dirty = true
 
+# Occupation uses physical positions, including unassigned and third-party
+# enemies. A knockout does not remove a surviving defender from the block.
+func opposition(f):
+	var enemies = []
+	if war.org.team!=f.attack and war.hp>0 and war.life.riding==null and inside(city.player.position,f.block):
+		enemies.append(city.player.position)
+	for n in war.roster:
+		if n.team==f.attack or not war.org.active(n):
+			continue
+		var p = n.body.position
+		if n.down>0 and is_instance_valid(n.get("torso")):
+			p = n.torso.global_position
+		elif not n.body.visible:
+			continue
+		if inside(p,f.block):
+			enemies.append(Vector3(p.x,0,p.z))
+	return enemies
+
+func sweep(f,enemies):
+	for n in f.units:
+		if n.team!=f.attack or not standing(n) or n.repath>0 or not inside(n.body.position,f.block):
+			continue
+		var p = n.body.position
+		var target = enemies[0]
+		for point in enemies:
+			if p.distance_squared_to(point)<p.distance_squared_to(target):
+				target = point
+		if p.distance_to(target)>14 or not war.clear_line(p,target):
+			n.route = nav.path(p,target)
+		else:
+			n.route = []
+		n.repath = 1.0+0.1*(n.slot%5)
+
 func update_front(f,delta):
 	var i = f.block
 	if city.gang(i)!=f.owner or (f.source>=0 and city.gang(f.source)!=f.attack):
@@ -397,11 +457,16 @@ func update_front(f,delta):
 			guard.repath = 1.2+0.1*(guard.slot%4)
 		f.entered = true
 		f.away = 0.0
-		f.held += delta
+		f.held = minf(f.held+delta,hold_time)
 		if f.held+0.00001>=hold_time:
-			resolve(f,true)
-			return
+			var enemies = opposition(f)
+			f.remaining = enemies.size()
+			if enemies.is_empty():
+				resolve(f,true)
+				return
+			sweep(f,enemies)
 	else:
+		f.remaining = 0
 		f.held = 0.0
 		f.away += delta
 		if f.away>55:
@@ -412,26 +477,59 @@ func update_front(f,delta):
 		f.assist = 0
 		reinforce(f)
 
-func scan():
-	# Only mobilized units and the player's crew participate. Keep unrelated
-	# gangs neutral even when two battles share a street.
-	war.rivals.clear()
-	for f in battles.values():
-		engage(f.units,f.attack,f.owner)
-	for team in incidents:
-		engage(incidents[team].units,war.org.team,team)
+# Incidental crossings are personal. They never mobilize an offensive or
+# make a player standing on the road a target for a squadmate's trespass.
+func trespass():
+	var groups = {}
+	var player_block = territory(city.player.position) if on_foot() else -1
+	if player_block>=0 and city.gang(player_block)!=war.org.team:
+		groups[player_block] = []
+	for n in war.roster:
+		if not standing(n):
+			continue
+		var i = territory(n.body.position)
+		if i<0 or city.gang(i)==n.team:
+			continue
+		if not groups.has(i):
+			groups[i] = []
+		groups[i].append(n)
+	for i in groups:
+		var local_player = player_block==i and city.gang(i)!=war.org.team
+		var intruders = groups[i]
+		var point = city.player.position if local_player else intruders[0].body.position
+		var defenders = []
+		for n in war.roster:
+			if n.team==city.gang(i) and standing(n) and (inside(n.body.position,i) or (n.role=="patrol" and n.block==i)):
+				defenders.append(n)
+		# Nearby locals intercept an individual without emptying the block.
+		if not battles.has(i):
+			defenders.sort_custom(func(a,b):return a.body.position.distance_squared_to(point)<b.body.position.distance_squared_to(point))
+			for n in defenders.slice(0,3):
+				if n.role=="patrol" and n.body.position.distance_to(point)>14 and n.get("detour",[]).is_empty():
+					var back = n.body.position
+					var route = nav.path(back,point)
+					n.detour = route+nav.path(point,back)
+		engage(intruders+defenders,player_block==i,true)
 
-func engage(units,attack,owner):
-	var involved = war.org.team in [attack,owner]
-	var fighters = units.filter(func(n):return standing(n) and n.role in ["assault","defend","respond"])
-	if involved:
+func scan():
+	# Local trespass and assigned fights have separate target lists.
+	war.rivals.clear()
+	trespass()
+	for f in battles.values():
+		engage(f.units,war.org.team in [f.attack,f.owner])
+	for team in incidents:
+		engage(incidents[team].units,true)
+
+func engage(units,involved,personal=false):
+	var fighters = units if personal else units.filter(func(n):return standing(n) and n.role in ["assault","defend","respond"])
+	if involved and not personal:
 		fighters.append_array(war.squad)
 	var pos = city.player.position
 	for n in fighters:
 		if not standing(n):
 			continue
 		var origin = n.body.position
-		if involved and n.team!=war.org.team and origin.distance_to(pos)<36:
+		if involved and n.team!=war.org.team and origin.distance_to(pos)<36 and n not in war.rivals:
 			war.rivals.append(n)
 		if n.timer>0:
 			continue
@@ -479,11 +577,11 @@ func tick(delta):
 	for npc in war.roster:
 		npc.timer -= delta
 	update_incidents(delta)
+	player_push()
 	scan_in -= delta
 	if scan_in<=0:
 		scan_in = 0.15
 		scan()
-	player_push()
 	if planning:
 		plan_in -= delta
 		if plan_in<=0:

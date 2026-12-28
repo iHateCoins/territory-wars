@@ -17,7 +17,6 @@ var cooldown := 0.0
 var fronts = preload("fronts.gd").new()
 var respect := 0
 var recruit := false
-var trail := []
 var save_path := SAVE
 var save_error := false
 var dirty := false
@@ -44,7 +43,7 @@ func setup(world):
 	restore()
 	for g in city.GANGS.size():
 		org.fill(g,false)
-	if org.team!=0 or city.gang(16)!=org.team:
+	if org.team!=0 or city.gang(16)!=org.team or fronts.battles.has(16):
 		reset_player()
 
 var writer = Thread.new()
@@ -187,34 +186,85 @@ func enlist(npc):
 	life.say(npc.title+" joined your crew.")
 	save_state()
 
-func follow(delta):
+func in_lane(offset,ray):
+	var along = offset.dot(ray.normalized())
+	return along>0 and along<ray.length() and offset.cross(ray.normalized()).length()<1.35
+
+func crew_goal(n,j,lanes,reserved):
 	var pos = city.player.position
-	if trail.is_empty() or trail[0].distance_to(pos)>0.45:
-		trail.push_front(pos)
-		if trail.size()>19:
-			trail.pop_back()
-	for j in squad.size():
-		if squad[j].down>0:
+	var current = n.body.position
+	var here = fronts.territory(pos)
+	var best = INF
+	var goal = pos
+	var facing = city.aim.normalized()
+	var side = facing.cross(Vector3.UP)*(1 if j==0 else -1)
+	# Staying put is cheap when already in a good spot. Offset the two
+	# sampling rings so both followers can find space against the same wall.
+	for k in range(-1,24):
+		var offset = current-pos if k<0 else Vector3.RIGHT.rotated(Vector3.UP,(k+j*0.35)*TAU/12)*(3.1 if k<12 else 4.6)
+		if offset.length()<2.1 or offset.length()>5.3:
 			continue
-		var body = squad[j].body
+		var point = pos+offset
+		if point.x<1 or point.z<1 or point.x>1125 or point.z>666:
+			continue
+		var lot = fronts.territory(point)
+		if lot>=0 and lot!=here and city.gang(lot)!=org.team:
+			continue
+		var score = current.distance_to(point)+absf(offset.length()-3.6)*0.55
+		score -= offset.normalized().dot(side)*1.7
+		if k<0:
+			score -= 0.9
+		for ray in lanes:
+			if in_lane(offset,ray):
+				score += 24
+		if in_lane(offset,facing*7):
+			score += 14
+		for other in reserved:
+			if point.distance_to(other)<2.4:
+				score += 18
+		if score>=best or not fronts.nav.clear(pos,point):
+			continue
+		best = score
+		goal = point
+	return goal
+
+func follow(delta):
+	if squad.is_empty():
+		return
+	var pos = city.player.position
+	var lanes = []
+	for enemy in rivals:
+		if fronts.standing(enemy) and clear_line(pos,enemy.body.position):
+			lanes.append(enemy.body.position-pos)
+	var reserved = []
+	for j in squad.size():
+		var n = squad[j]
+		if n.down>0:
+			continue
+		var body = n.body
 		body.visible = life.riding==null
 		if not body.visible:
 			body.position = pos
+			n.formation_in = 0.0
 			continue
-		var point = trail[mini(5+j*5,trail.size()-1)]
-		if trail.size()<6:
-			if body.position.distance_to(pos)>6:
-				body.position = pos+Vector3(2+j,0,0)
-			continue
+		n.formation_in = n.get("formation_in",0.0)-delta
+		var target_area = fronts.territory(n.get("goal",pos))
+		var unsafe = target_area>=0 and city.gang(target_area)!=org.team and not fronts.inside(pos,target_area)
+		if n.formation_in<=0 or unsafe or body.position.distance_to(pos)>7:
+			n.goal = crew_goal(n,j,lanes,reserved)
+			n.formation_in = 0.19+0.03*j
+		reserved.append(n.goal)
+		var point = n.goal
 		if not fronts.nav.clear(body.position,point):
 			var route = fronts.nav.path(body.position,point)
 			if route.is_empty():
 				continue
 			point = route[0]
 		var dir = point-body.position
-		if dir.length()>0.05:
+		if dir.length()>0.12:
 			body.rotation.y = atan2(-dir.x,-dir.z)
-			body.position = body.position.move_toward(point,delta*11)
+			var speed = clampf(4.0+dir.length()*1.6,5,12)
+			body.position = body.position.move_toward(point,delta*speed)
 
 func clear_line(a,b,driver=false):
 	var lift = Vector3.UP*1.3
@@ -321,12 +371,19 @@ func reset_player():
 	var home = org.home
 	if home<0 and city.gang(16)!=org.team:
 		home = city.owners.find(org.team)
+	if fronts.battles.has(home) or (home<0 and fronts.battles.has(16)):
+		home = -1
+		for i in city.owners.size():
+			if city.gang(i)==org.team and not fronts.battles.has(i):
+				home = i
+				break
+		if home<0:
+			city.player.position = city.v(city.CITY.blocks[16].poly[0])
 	if home>=0:
-		var path = life.paths[home]
-		city.player.position = path.sample_baked(0)
-	trail.clear()
+		city.player.position = life.paths[home].sample_baked(0)
 	for npc in squad:
-		npc.body.position = city.player.position+Vector3(2+squad.find(npc),0,0)
+		npc.formation_in = 0.0
+		npc.body.position = city.player.position
 	hp = 100
 
 func tick(delta,firing):
@@ -410,6 +467,8 @@ func status():
 		var f = fronts.battles[fronts.focus]
 		var action = "DEFEND" if f.owner==org.team else ("PUSH" if f.attack==org.team else city.GANGS[f.attack].left(8))
 		var state = "%.1f/%ds" % [f.held,fronts.hold_time] if f.held>0 else "Advancing"
+		if f.held>=fronts.hold_time and f.get("remaining",0)>0:
+			state = "Clear %d enemies" % f.remaining if f.attack==org.team else "Still defended"
 		hint = "%s   #%d   •   %s" % [action,f.block+1,state]
 		if f.held>0:
 			var origin = Vector2(size.x*0.5-130,55 if size.x>=800 else 124)
@@ -425,7 +484,7 @@ func status():
 		plate(Vector2((size.x-w)*0.5,y),w,35,gold)
 		draw_string(ThemeDB.fallback_font,Vector2((size.x-w)*0.5,y+23),hint,HORIZONTAL_ALIGNMENT_CENTER,w,14,gold)
 	var radar = city.radar
-	var loc = "DOWNTOWN"
+	var loc = "NEUTRAL ROAD"
 	var tint = muted
 	if city.district>=0:
 		loc = "#%02d  %s" % [city.district+1,city.CITY.blocks[city.district].name]

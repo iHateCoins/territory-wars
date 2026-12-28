@@ -154,20 +154,35 @@ func offscreen(p):
 	return not rect.has_point(camera.unproject_position(p)) and not rect.has_point(camera.unproject_position(p+Vector3.UP*2.5))
 
 func arrive(n):
+	if war.fronts.battles.has(n.block):
+		return false
 	var nav = war.fronts.nav
 	var goal = n.path.sample_baked(n.offset)
 	var adj = war.city.CITY.blocks[n.block].adj
 	var options = []
 	for j in adj:
-		var path = life.paths[j]
+		if war.fronts.battles.has(j):
+			continue
+		# Use the neutral curb lane if the neighboring sidewalk is hostile.
+		var path = life.cars[j*2].path if n.member and war.city.gang(j)!=n.team else life.paths[j]
 		for k in 10:
 			var start = path.sample_baked(path.get_baked_length()*fposmod(n.slot*0.618034+k*0.1,1.0))
-			if offscreen(start) and war.fronts.inside(start,j):
+			if offscreen(start) and war.fronts.territory(start) in [j,-1]:
 				options.append(start)
 	options.sort_custom(func(a,b):return a.distance_squared_to(goal)<b.distance_squared_to(goal))
 	for start in options.slice(0,5):
 		var route = nav.path(start,goal)
 		if route.is_empty() or route.back().distance_to(goal)>0.2:
+			continue
+		var blocked = false
+		var last = start
+		for waypoint in route:
+			for i in war.fronts.battles:
+				for poly in war.fronts.lots[i]:
+					if not Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(last.x,last.z),Vector2(waypoint.x,waypoint.z)]),poly).is_empty():
+						blocked = true
+			last = waypoint
+		if blocked:
 			continue
 		n.body.position = start
 		n.detour = route
