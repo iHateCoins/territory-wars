@@ -1,7 +1,20 @@
-Territory Wars | M5.6 • Downtown Spokane
+Territory Wars | M5.7 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M5.6 • Camera visibility
+M5.7 • Rank stars
+F2 toggles overhead stars for you and all standing gang members.
+Stars are on by default and reflect current rank.
+
+Recruit      One grey star
+Soldier      One grey star with a gold border
+Lieutenant   One gold star
+Captain      Two gold stars side by side
+Boss         Three gold stars in a triangle
+
+Civilians, downed characters and people behind solid buildings do not
+show stars. Faded buildings allow the markers to show through.
+
+Camera visibility
 Only a building between the player and the camera fades. The whole
 structure fades in 0.13 seconds, leaving a light silhouette and a
 street-level edge. Windows and rooftop details disappear with it.
@@ -160,6 +173,7 @@ godot --headless -s spokane/check_org.gd
 godot --headless -s spokane/check_population.gd
 godot --headless --fixed-fps 60 -s spokane/check_response.gd
 godot --headless -s spokane/check_visual.gd
+godot --headless -s spokane/check_ranks.gd
 godot --headless --fixed-fps 60 -s spokane/check_impact.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright

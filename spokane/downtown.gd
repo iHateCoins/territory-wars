@@ -14,6 +14,7 @@ var decor = preload("streetscape.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
 var batch := SurfaceTool.new()
+var ranks = preload("rank_stars.gd").new()
 var hud := Label.new()
 var radar = preload("radar.gd").new()
 var chart := Control.new()
@@ -190,6 +191,8 @@ func _ready():
 	layer.add_child(marker)
 	marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	marker.draw.connect(func(): marker.draw_arc(marker.size*0.5, 15, 0, TAU, 40, Color("ffdf73"), 2, true))
+	layer.add_child(ranks)
+	ranks.setup(self)
 	layer.add_child(prompt)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	prompt.offset_bottom = -58
@@ -221,7 +224,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     H   Roster     R   Reset     F3   Stats"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -257,6 +260,8 @@ func _input(event):
 			war.recruit = true
 		if event.keycode==KEY_F1:
 			hud.visible = not hud.visible
+		if event.keycode == KEY_F2:
+			ranks.visible = not ranks.visible
 		if event.keycode == KEY_F3:
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
@@ -335,6 +340,8 @@ func _physics_process(delta):
 		else:
 			release_trigger()
 		war.tick(delta,trigger or click_position!=null)
+		if ranks.visible:
+			ranks.queue_redraw()
 		click_position = null
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS if not chart.visible and life.riding==null else Input.CURSOR_ARROW)
 
