@@ -1,0 +1,230 @@
+extends Node3D
+
+const CITY = preload("city.gd").DATA
+const START = Vector3(351, 0, 383.0)
+const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff")]
+const GANGS = ["Foundry", "Signal", "Violet Club"]
+var player := CharacterBody3D.new()
+var camera := Camera3D.new()
+var model := Node3D.new()
+var legs := []
+var batch := SurfaceTool.new()
+var hud := Label.new()
+var chart := Control.new()
+var blocks := []
+var zoom := 44.0
+var stride := 0.0
+var district := 16
+
+func v(p, h=0.0):
+	return Vector3(p[0], h, p[1])
+
+func polygon(points):
+	var result := PackedVector2Array()
+	for p in points:
+		result.append(Vector2(p[0],p[1]))
+	if result[0] == result[-1]:
+		result.remove_at(result.size()-1)
+	return result
+
+func tri(a,b,c,color):
+	batch.set_color(color)
+	for point in [a,b,c]:
+		batch.add_vertex(point)
+
+func quad(a,b,c,d,color):
+	tri(a,b,c,color)
+	tri(c,d,a,color)
+
+func strip(a,b,width,color):
+	var side = (b-a).normalized().cross(Vector3.UP)*width*0.5
+	quad(a-side,b-side,b+side,a+side,color)
+
+func finish_batch(solid=false):
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.mesh = batch.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh_node.material_override = mat
+	add_child(mesh_node)
+	if solid:
+		var body := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := mesh_node.mesh.create_trimesh_shape()
+		shape.backface_collision = true
+		collider.shape = shape
+		body.add_child(collider)
+		mesh_node.add_child(body)
+	batch = SurfaceTool.new()
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+func streets():
+	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	quad(Vector3.ZERO,Vector3(1126,0,0),Vector3(1126,0,667),Vector3(0,0,667),Color("76787a"))
+	for line in CITY.roads:
+		for j in range(1,line.size()):
+			var a = v(line[j-1],0.035)
+			var b = v(line[j],0.035)
+			var axis = (b-a).normalized()
+			strip(a-axis*2,b+axis*2,16,Color("aaa499"))
+			var lift := Vector3.UP*0.04
+			a += lift
+			b += lift
+			strip(a-axis*2,b+axis*2,11,Color("363d48"))
+			for k in range(0,int(a.distance_to(b)),6):
+				var start = a+axis*k+lift
+				strip(start,start+axis*2.7,0.16,Color("e2bd72"))
+	finish_batch()
+
+func buildings():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2147
+	for footprint in CITY.buildings:
+		var poly = polygon(footprint)
+		var indices = Geometry2D.triangulate_polygon(poly)
+		var floors = rng.randi_range(2,6)
+		var up = Vector3.UP*(floors*3.1)
+		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][rng.randi_range(0,3)]
+		for j in range(0,indices.size(),3):
+			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,Color("535961"))
+		for j in poly.size():
+			var a = v(poly[j])
+			var b = v(poly[j-1])
+			var axis = (b-a).normalized()
+			quad(a,b,b+up,a+up,brick.darkened(abs(axis.z)*0.23))
+			strip(a+up+Vector3.UP*0.04,b+up+Vector3.UP*0.04,0.55,Color("c3b6a4"))
+	finish_batch(true)
+	# Windows are decorative and excluded from collision.
+	rng.seed = 2147
+	for footprint in CITY.buildings:
+		var poly = polygon(footprint)
+		var floors = rng.randi_range(2,6)
+		rng.randi_range(0,3)
+		for j in poly.size():
+			var a = v(poly[j])
+			var b = v(poly[j-1])
+			var axis = (b-a).normalized()
+			var normal = axis.cross(Vector3.UP)*0.055
+			for k in range(1,int(a.distance_to(b))-2,4):
+				for level in floors:
+					var base = a+axis*k+Vector3.UP*(level*3.1+0.8)
+					for side in [normal,-normal]:
+						var p = base+side
+						var q = p+axis*1.8
+						quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if (j+k+level)%7==0 else Color("263641"))
+	finish_batch()
+
+func part(pos,size,color):
+	var part_node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	box.material = mat
+	part_node.mesh = box
+	model.add_child(part_node)
+	part_node.position = pos
+	return part_node
+
+func _ready():
+	streets()
+	buildings()
+	for block in CITY.blocks:
+		blocks.append(polygon(block.poly))
+	add_child(player)
+	player.position = START
+	player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.45
+	capsule.height = 1.9
+	collision.shape = capsule
+	collision.position.y = 1.05
+	player.add_child(collision)
+	player.add_child(model)
+	part(Vector3(0,1.25,0),Vector3(0.94,0.88,0.55),COLORS[0])
+	part(Vector3(0,1.94,0),Vector3(0.54,0.55,0.55),Color("af7152"))
+	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
+	for sign_value in [-1,1]:
+		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
+	add_child(camera)
+	camera.current = true
+	camera.fov = 49
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var marker := Control.new()
+	layer.add_child(marker)
+	marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marker.draw.connect(func(): marker.draw_arc(marker.size*0.5, 15, 0, TAU, 40, Color("ffdf73"), 2, true))
+	layer.add_child(chart)
+	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chart.draw.connect(draw_chart)
+	chart.hide()
+	layer.add_child(hud)
+	hud.position = Vector2(14,14)
+	hud.add_theme_font_size_override("font_size",17)
+	hud.add_theme_constant_override("outline_size",7)
+	hud.add_theme_color_override("font_outline_color",Color("111822"))
+	print("Loaded ",blocks.size()," blocks and ",CITY.buildings.size()," footprints")
+
+func _input(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			chart.visible = not chart.visible
+		if event.keycode == KEY_R:
+			player.position = START
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom = maxf(32,zoom-4)
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = minf(90,zoom+4)
+
+func gang(i):
+	var x = CITY.blocks[i].c[0]
+	return 0 if x<515 else (1 if x<835 else 2)
+
+func _physics_process(delta):
+	var x = int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
+	var z = int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
+	var direction := Vector3(x,0,z).normalized()
+	player.velocity = direction*(10 if Input.is_key_pressed(KEY_SHIFT) else 5)
+	player.move_and_slide()
+	player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
+	if direction:
+		model.rotation.y = atan2(-direction.x,-direction.z)
+		stride += delta*player.velocity.length()*2.4
+	for j in 2:
+		legs[j].rotation.x = sin(stride)*0.6*(1 if j else -1) if direction else 0
+	var pos = player.position
+	camera.position = pos+Vector3(0,zoom,zoom*0.34)
+	camera.look_at(pos)
+	var here := Vector2(pos.x,pos.z)
+	district = -1
+	for j in blocks.size():
+		if Geometry2D.is_point_in_polygon(here,blocks[j]):
+			district = j
+			break
+	var location = "Outside territory"
+	if district>=0:
+		location = "#%02d   %s   /   %s" % [district+1,CITY.blocks[district].name,GANGS[gang(district)]]
+	hud.text = "SPOKANE    •    "+location+"\nWASD  Walk     Shift  Run     M  Territories     Wheel  Zoom     R  Reset\nMap © OpenStreetMap contributors · ODbL"
+	if chart.visible:
+		chart.queue_redraw()
+
+func draw_chart():
+	var scale_factor = min(chart.size.x/1150.0,(chart.size.y-100)/680.0)
+	var origin = (chart.size-Vector2(1126,667)*scale_factor)*0.5+Vector2(0,45)
+	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("101822ee"))
+	for i in blocks.size():
+		var points = PackedVector2Array()
+		for pt in blocks[i]:
+			points.append(origin+pt*scale_factor)
+		chart.draw_colored_polygon(points,COLORS[gang(i)].darkened(0.4))
+		points.append(points[0])
+		chart.draw_polyline(points,Color.WHITE if i==district else Color("101822"),3)
+		var c = CITY.blocks[i].c
+		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
+	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)
