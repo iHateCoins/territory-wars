@@ -1,5 +1,23 @@
-Territory Wars | M5 • Downtown Spokane
+Territory Wars | M5.1 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
+
+M5.1 • Motion and street HUD
+F1 toggles the controls guide. The lower-left north-up minimap zooms
+out when driving. White marks your heading, red marks combatants and
+the gold ring tracks a contested or threatened block. Health and crew
+are upper left, rank and territory upper right. F3 shows diagnostics.
+
+Player, crew and rival rounds travel at 46 m/s initially. They slow
+down in flight and expire after 1.55 s. Aim ahead of moving targets.
+Moving vehicles and buildings provide cover. Only active opponents
+take bullet damage. The firing controls are unchanged.
+
+Vehicles transfer momentum and rotate on offset impacts. Traffic tries
+to rejoin its route after a slide. Normal traffic still uses scripted
+routes. Impacts above 2.8 m/s knock people down. Civilians and allies
+recover. Active rivals can die when struck by a player-driven vehicle.
+The player takes damage and returns home on defeat. Six linked body
+parts simulate falls. Temporary bodies and vehicle motion are not saved.
 
 M2.1 visual pass on M5
 Directional sun and cool ambient light, building cutaways, storefronts,
@@ -25,7 +43,7 @@ Scope
 28 moving cars follow local loops, with 28 more parked along curbs.
 112 civilians walk between stops and 56 crew members occupy their blocks.
 Routes are approximate, with no turn restrictions or traffic lights.
-Pedestrians have no physical collision and can clip scenery. Vehicles
+Pedestrians have collision but route followers can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
 Street campaign
 G recruits a nearby friendly member on foot (up to two). They follow,
@@ -34,10 +52,10 @@ From spawn head east along 1st through block 16 to the north side of
 the street in #15. Stand near the sidewalk, then press B to contest it.
 
 Aim with the mouse independently of WASD. Left-click to shoot or hold
-for repeated fire. Shots travel up to 22 m and hit the first active
+for repeated fire. Shots travel over time and hit the first active
 rival in the line of fire. Outside a fight you can practice aiming
 without hurting anyone.
-Walls block shots. Cars do not. Colored bars mark fighters. Dots at
+Walls and cars block shots. Colored bars mark fighters. Dots at
 the screen edge point toward distant participants. Sprint is disabled
 at 30 HP or less. Health recovers between fights. In a car Space brakes.
 Clear the defenders and stay on foot inside the block for 4 seconds.
@@ -86,6 +104,7 @@ godot --headless -s spokane/check_war.gd
 godot --headless -s spokane/check_aim.gd
 godot --headless -s spokane/check_org.gd
 godot --headless -s spokane/check_visual.gd
+godot --headless --fixed-fps 60 -s spokane/check_impact.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/

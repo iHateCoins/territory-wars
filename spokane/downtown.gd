@@ -12,6 +12,7 @@ var decor = preload("streetscape.gd").new()
 var buildings_mat := ShaderMaterial.new()
 var batch := SurfaceTool.new()
 var hud := Label.new()
+var radar = preload("radar.gd").new()
 var chart := Control.new()
 var blocks := []
 var zoom := 44.0
@@ -23,6 +24,7 @@ var trigger := false
 var owners := []
 var directory = preload("roster.gd").new()
 var war = preload("war.gd").new()
+var impact = preload("impact.gd").new()
 var life = preload("living.gd").new()
 var prompt := Label.new()
 var counter := Label.new()
@@ -147,7 +149,8 @@ func _ready():
 		owners.append(0 if block.c[0]<515 else (1 if block.c[0]<835 else 2))
 	add_child(player)
 	player.position = START
-	player.collision_mask = 3
+	player.collision_mask = 7
+	player.collision_layer = 8
 	player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var collision := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -182,7 +185,11 @@ func _ready():
 	marker.draw.connect(func(): marker.draw_arc(marker.size*0.5, 15, 0, TAU, 40, Color("ffdf73"), 2, true))
 	layer.add_child(prompt)
 	prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	prompt.offset_bottom = -28
+	prompt.offset_bottom = -58
+	prompt.offset_left = 230
+	prompt.offset_right = -85
+	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	prompt.add_theme_color_override("font_color",Color("ffe18e"))
@@ -192,7 +199,12 @@ func _ready():
 	counter.position = Vector2(14,96)
 	counter.add_theme_constant_override("outline_size",6)
 	layer.add_child(war)
+	add_child(impact)
+	impact.setup(self)
 	war.setup(self)
+	layer.add_child(radar)
+	radar.setup(self)
+	radar.update_map()
 	layer.add_child(chart)
 	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chart.draw.connect(draw_chart)
@@ -200,7 +212,9 @@ func _ready():
 	layer.add_child(hud)
 	layer.add_child(directory)
 	directory.setup(self)
-	hud.position = Vector2(12,12)
+	hud.position = Vector2(18,138)
+	hud.hide()
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     B   Contest\nM   Map     H   Roster     R   Reset     F3   Stats"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -230,18 +244,20 @@ func _input(event):
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
 			release_trigger()
-		if event.keycode == KEY_R and war.target<0 and not chart.visible:
+		if event.keycode == KEY_R and impact.stunned<=0 and war.target<0 and not chart.visible:
 			war.reset_player()
 		if event.keycode == KEY_G and not chart.visible:
 			war.recruit = true
 		if event.keycode == KEY_B and not chart.visible:
 			war.challenge = true
+		if event.keycode==KEY_F1:
+			hud.visible = not hud.visible
 		if event.keycode == KEY_F3:
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
 			life.request = event.keycode
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		trigger = event.pressed and not chart.visible and life.riding==null
+		trigger = event.pressed and not chart.visible and life.riding==null and impact.stunned<=0
 		if trigger:
 			click_position = event.position
 	if event is InputEventMouseButton and event.pressed:
@@ -273,11 +289,14 @@ func gang(i):
 	return owners[i]
 
 func _physics_process(delta):
+	impact.pause_motion(directory.visible or chart.visible)
 	if directory.visible:
 		return
 	var x = int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
 	var z = int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
-	if chart.visible:
+	if not chart.visible:
+		impact.update(delta)
+	if chart.visible or impact.stunned>0:
 		x = 0
 		z = 0
 	elif life.riding==null:
@@ -305,13 +324,7 @@ func _physics_process(delta):
 		if Geometry2D.is_point_in_polygon(here,blocks[j]):
 			district = j
 			break
-	var location = "Outside territory"
-	if district>=0:
-		location = "#%02d   %s   /   %s" % [district+1,CITY.blocks[district].name,GANGS[gang(district)]]
-	var controls = "W/S  Drive & reverse     A/D  Steer" if life.riding!=null else "WASD  Walk     Shift  Run"
-	if life.riding==null and war.hp<=30:
-		controls = "WASD  Wounded • Walk only"
-	hud.text = "SPOKANE    /    "+location+"\n"+controls+"     M  Map     H  Roster     F3  Stats\n© OpenStreetMap contributors · ODbL"
+	radar.update_map()
 	if life.debug:
 		counter.text += "\nWheel  Zoom     R  Reset"
 	if chart.visible:

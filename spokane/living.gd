@@ -100,7 +100,8 @@ func make_car(path,offset,index,parked):
 	body.position = path.sample_baked(offset)
 	var forward = path.sample_baked(fposmod(offset+1,path.get_baked_length()))-body.position
 	body.rotation.y = atan2(-forward.x,-forward.z)
-	cars.append({"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
+	body.set_meta("vehicle",cars.size())
+	cars.append({"motion":Vector3.ZERO,"spin":0.0,"sliding":false,"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
 
 func populate(city):
 	world = city
@@ -133,7 +134,7 @@ func populate(city):
 			add_child(person)
 			var offset = closest(walk,start+Vector3(-2,0,0)) if special and j==0 else walk.get_baked_length()*(j+0.35)/6
 			person.position = walk.sample_baked(offset)
-			walkers.append({"body":person,"path":walk,"offset":offset,"block":i,"member":member,
+			walkers.append({"coat":color,"body":person,"path":walk,"offset":offset,"block":i,"member":member,
 				"title":NAMES[i]+(" Vale" if j==0 else " Park") if member else "Local",
 				"wait":0.0,"pace":rng.randf_range(1.15,1.85)*(-1 if j%2 else 1),
 				"left":rng.randf_range(18,54),"met":false,"anchor":special and j==0})
@@ -145,17 +146,20 @@ func say(line):
 func reset():
 	if riding!=null:
 		riding.body.transform = riding.home
+		riding.motion = Vector3.ZERO
+		riding.spin = 0.0
+		riding.sliding = false
 		riding = null
 	speed = 0
-	world.player.collision_layer = 1
-	world.player.collision_mask = 3
+	world.player.collision_layer = 8
+	world.player.collision_mask = 7
 	world.player.show()
 	world.player.position = world.START
 	remaining = 0
 	request = 0
 
 func exit_car():
-	if abs(speed)>0.8:
+	if riding.motion.length()>0.8:
 		say("Stop before getting out.")
 		return
 	var body = riding.body
@@ -166,17 +170,57 @@ func exit_car():
 		query.transform = Transform3D(Basis.IDENTITY,point+Vector3.UP*1.05)
 		if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
 			world.player.position = point
-			world.player.collision_layer = 1
-			world.player.collision_mask = 3
+			world.player.collision_layer = 8
+			world.player.collision_mask = 7
 			world.player.show()
+			riding.sliding = true
 			riding = null
 			speed = 0
 			remaining = 0
 			return
 	say("No room to exit here.")
 
+# Resolve closing velocity along the impact normal. Lateral speed survives
+# glancing hits, and off-centre impulses also turn the receiving vehicle.
+func integrate(car,delta):
+	var body = car.body
+	var old = body.rotation.y
+	body.rotation.y += car.spin*delta
+	car.spin = move_toward(car.spin,0,delta*3)
+	if body.test_move(body.transform,Vector3.ZERO,null,0.001,true):
+		body.rotation.y = old
+	var hit = body.move_and_collide(car.motion*delta)
+	if hit:
+		var n = hit.get_normal()
+		n.y = 0
+		n = n.normalized()
+		var other = hit.get_collider()
+		var closing = car.motion
+		var receiver = null
+		if other.has_meta("vehicle"):
+			receiver = cars[other.get_meta("vehicle")]
+			closing -= receiver.motion
+		var impulse = n*maxf(0,-closing.dot(n))*(0.66 if receiver!=null else 1.24)
+		var arm = hit.get_position()-body.position
+		car.motion += impulse
+		car.spin = clampf(car.spin+arm.cross(impulse).y*0.09,-3,3)
+		if receiver!=null:
+			receiver.motion -= impulse
+			var torque = (hit.get_position()-other.position).cross(-impulse).y
+			receiver.spin = clampf(receiver.spin+torque*0.09,-3,3)
+			receiver.sliding = true
+		body.move_and_collide(hit.get_remainder().slide(n))
+	var limited = body.position.clamp(Vector3(3,0,3),Vector3(1123,0,664))
+	if limited!=body.position:
+		car.motion *= -0.2
+		body.position = limited
+	world.impact.sweep(car,car.motion,delta)
+
 func drive(delta,steer,throttle,brake):
 	var body = riding.body
+	var forward = -body.basis.z
+	speed = riding.motion.dot(forward)
+	var lateral = riding.motion-forward*speed
 	var target = DRIVER_SPEED if throttle>0 else -8.0
 	if brake or throttle==0:
 		target = 0
@@ -185,19 +229,26 @@ func drive(delta,steer,throttle,brake):
 	body.rotation.y -= steer*delta*1.95*clampf(speed/4.0,-1,1)
 	if body.test_move(body.transform,Vector3.ZERO,null,0.001,true):
 		body.rotation.y = old_angle
-	if body.move_and_collide(-body.basis.z*speed*delta):
-		speed = 0
-	var limited = body.position.clamp(Vector3(3,0,3),Vector3(1123,0,664))
-	if limited!=body.position:
-		speed = 0
-		body.position = limited
+	riding.motion = -body.basis.z*speed+lateral*exp(-delta*5.5)
+	integrate(riding,delta)
+	speed = riding.motion.dot(-body.basis.z)
 	world.player.position = body.position
 
 func traffic(delta):
 	for car in cars:
-		if car.parked:
+		if car==riding:
 			continue
 		var body = car.body
+		if car.sliding:
+			integrate(car,delta)
+			car.motion = car.motion.move_toward(Vector3.ZERO,delta*5.2)
+			if car.motion.length()<0.15 and abs(car.spin)<0.1:
+				car.motion = Vector3.ZERO
+				car.sliding = false
+				car.offset = car.path.get_closest_offset(body.position)
+			continue
+		if car.parked:
+			continue
 		var step = car.pace*delta
 		var next = fposmod(car.offset+step,car.path.get_baked_length())
 		var destination = car.path.sample_baked(next)
@@ -206,9 +257,13 @@ func traffic(delta):
 		body.rotation.y = atan2(-direction.x,-direction.z)
 		if body.test_move(body.transform,direction*(step+0.55),null,0.001,true):
 			body.rotation.y = old_angle
+			car.motion = Vector3.ZERO
 			continue
-		body.position = destination
-		car.offset = next
+		car.motion = direction*car.pace
+		body.position = body.position.move_toward(destination,step)
+		if body.position.distance_to(destination)<0.05:
+			car.offset = next
+		world.impact.sweep(car,car.motion,delta)
 
 func tick(delta,x,z):
 	remaining -= delta
@@ -216,7 +271,7 @@ func tick(delta,x,z):
 	var nearest = null
 	var distance = 5.6
 	for npc in walkers:
-		if npc.member and npc.role!="patrol":
+		if npc.down>0 or (npc.member and npc.role!="patrol"):
 			continue
 		var person = npc.body
 		var d = person.position.distance_to(world.player.position)
@@ -233,11 +288,14 @@ func tick(delta,x,z):
 		var destination = npc.path.sample_baked(npc.offset)
 		var diff = destination-person.position
 		person.rotation.y = atan2(-diff.x,-diff.z)
-		person.position = destination
+		person.position = person.position.move_toward(destination,abs(step)*1.5)
 		npc.left -= abs(step)
 		if npc.left<=0:
 			npc.wait = rng.randf_range(1,4)
 			npc.left = rng.randf_range(18,54)
+	if world.impact.stunned>0:
+		request = 0
+		return "Recovering"
 	var prompt = ""
 	if riding!=null:
 		drive(delta,x,-z,Input.is_key_pressed(KEY_SPACE))
@@ -248,7 +306,7 @@ func tick(delta,x,z):
 		var range_left = 5.6
 		for car in cars:
 			var d = car.body.position.distance_to(world.player.position)
-			if car.parked and d<range_left:
+			if car.parked and not car.sliding and d<range_left:
 				vehicle = car
 				range_left = d
 		if vehicle!=null:
@@ -276,5 +334,5 @@ func tick(delta,x,z):
 				say(who+"   •   "+line)
 	request = 0
 	if riding!=null:
-		prompt = "%02d km/h     [Space] Brake     [E] Exit when stopped" % roundi(abs(speed)*3.6)
+		prompt = "[Space] Brake     [E] Exit when stopped"
 	return message if remaining>0 else prompt

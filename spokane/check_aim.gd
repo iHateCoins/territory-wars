@@ -47,26 +47,39 @@ func run():
 	scene._physics_process(0.016)
 	verify(war.shots.size()==1,"Cooldown")
 	scene._physics_process(0.35)
-	verify(war.shots.size()==1 and war.cooldown>0.3,"Held fire")
+	verify(war.shots.size()>=1 and war.cooldown>0.3,"Held fire")
 	key.keycode = KEY_M
 	key.pressed = true
 	scene._input(key)
 	verify(scene.chart.visible and not scene.trigger,"Map cancels fire")
 	scene._input(key)
 	scene.player.position = pos
+	war.shots.clear()
 	var near = war.roster[0]
 	var far = war.roster[1]
-	near.body.position = pos+Vector3.RIGHT*5
-	far.body.position = pos+Vector3.RIGHT*10
+	near.body.position = pos+Vector3.LEFT*8
+	far.body.position = pos+Vector3.LEFT*12
 	war.rivals = [far,near]
+	war.target = 14
 	scene.aim = Vector3.LEFT
 	war.shoot()
-	verify(near.hp==60 and far.hp==60,"Miss stays a miss")
-	scene.aim = Vector3.RIGHT
+	war.advance_shots(0.09)
+	verify(near.hp==60 and far.hp==60 and war.shots.size()==1,"Travel time")
+	war.advance_shots(0.2)
+	verify(near.hp==40 and far.hp==60 and war.shots.is_empty(),"Swept hit on first rival")
 	war.shoot()
-	verify(near.hp==40 and far.hp==60,"First rival hit")
+	war.advance_shots(0.07)
+	near.body.position.z += 2
+	war.advance_shots(0.3)
+	verify(near.hp==40 and far.hp==40,"Dodge exposes second target")
 	scene.aim = Vector3.FORWARD
 	near.body.position = pos+Vector3.FORWARD*12
 	war.shoot()
-	verify(near.hp==40 and war.shots[-1][1].distance_to(pos)<10,"Building stops shot")
+	war.advance_shots(0.4)
+	verify(near.hp==40 and war.shots.is_empty(),"Building stops shot")
+	scene.aim = (scene.life.cars[33].body.position-pos).normalized()
+	near.body.position = pos+scene.aim*10
+	war.shoot()
+	war.advance_shots(0.4)
+	verify(near.hp==40 and war.shots.is_empty(),"Parked car stops shot")
 	quit(1 if failed else 0)

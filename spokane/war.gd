@@ -11,6 +11,7 @@ var squad := []
 var rivals := []
 var fallen := []
 var shots := []
+var flashes := []
 var hp := 100.0
 var cooldown := 0.0
 var target := -1
@@ -131,7 +132,7 @@ func available():
 	var friend = null
 	var dist = 6.0
 	for npc in roster:
-		if npc.team==org.team and npc.role=="patrol":
+		if npc.team==org.team and npc.role=="patrol" and npc.down<=0:
 			var d = npc.body.position.distance_to(city.player.position)
 			if d<dist:
 				friend = npc
@@ -154,6 +155,8 @@ func follow(delta):
 		if trail.size()>19:
 			trail.pop_back()
 	for j in squad.size():
+		if squad[j].down>0:
+			continue
 		var body = squad[j].body
 		body.visible = life.riding==null
 		if not body.visible:
@@ -179,7 +182,7 @@ func begin(i,defending):
 	var path = life.walkers[i*6+2].path
 	var candidates := []
 	for npc in roster:
-		if npc.role!="patrol" or npc.team==org.team:
+		if npc.role!="patrol" or npc.down>0 or npc.team==org.team:
 			continue
 		if not defending and npc.team!=city.gang(i):
 			continue
@@ -228,6 +231,7 @@ func finish(won):
 	for npc in rivals:
 		patrol(npc,i if city.gang(i)==npc.team else npc.block)
 	rivals.clear()
+	shots.clear()
 	target = -1
 	defense = false
 	hold = 0
@@ -237,34 +241,89 @@ func finish(won):
 
 func clear_line(a,b):
 	var lift = Vector3.UP*1.3
-	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,1,[city.player.get_rid()])
+	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,[city.player.get_rid()])
 	return city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func nearest(pos,group,radius):
 	var best = null
 	for npc in group:
+		if not npc.body.visible:
+			continue
 		var d = npc.body.position.distance_to(pos)
 		if d<radius and clear_line(pos,npc.body.position):
 			best = npc
 			radius = d
 	return best
 
-func fire(origin,victim,damage,color):
-	var end = city.player.position if victim==null else victim.body.position
-	shots.append([origin,end,color,0.12])
-	if victim==null:
-		hp = maxf(0,hp-damage)
+func launch(origin,direction,power,color,hostile=false):
+	if direction.length_squared()<0.00001:
 		return
-	victim.hp -= damage
+	flashes.append([origin+direction.normalized()*0.95,color,0.065])
+	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
+		"damage":power,"color":color,"hostile":hostile,"live":target>=0})
+
+func damage(victim,power,impulse):
+	if victim==null:
+		hp = maxf(0,hp-power)
+		return
+	if victim.role=="dead":
+		return
+	victim.hp -= power
 	if victim.hp<=0:
 		victim.role = "dead"
 		victim.body.hide()
+		city.impact.ragdoll(victim.body.position,city.COLORS[victim.team],impulse,8.0)
 		squad.erase(victim)
 		rivals.erase(victim)
 		fallen.append(victim.title)
 		org.death(victim)
 		life.say(victim.title+" fell on block #%d" % (target+1))
 		save_state()
+
+func fire(origin,victim,power,color,hostile=false):
+	var end = city.player.position if victim==null else victim.body.position
+	launch(origin,end-origin,power,color,hostile)
+
+# Sweep each travelled segment. Moving targets can dodge after launch.
+func advance_shots(delta):
+	var lift = Vector3.UP*1.3
+	for shot in shots.duplicate():
+		var dt = minf(delta,shot.time)
+		var distance = shot.speed*dt
+		var start = shot.pos
+		var end = start+shot.dir*distance
+		var ray = PhysicsRayQueryParameters3D.create(start+lift,end+lift,3)
+		var wall = city.get_world_3d().direct_space_state.intersect_ray(ray)
+		var limit = distance if wall.is_empty() else start.distance_to(wall.position-lift)
+		var best = INF
+		var victim = null
+		if shot.live:
+			var group = squad.duplicate() if shot.hostile else rivals
+			if shot.hostile and life.riding==null and city.impact.stunned<=0:
+				group.append(null)
+			for person in group:
+				if person!=null and not person.body.visible:
+					continue
+				var offset = (city.player.position if person==null else person.body.position)-start
+				var along = offset.dot(shot.dir)
+				var lateral = offset.length_squared()-along*along
+				if lateral>0.49:
+					continue
+				var half = sqrt(maxf(0,0.49-lateral))
+				var entry = maxf(0,along-half)
+				if along+half>=0 and entry<=limit and entry<best:
+					victim = person
+					best = entry
+		shot.time -= dt
+		shot.speed *= exp(-0.38*dt)
+		shot.pos = end
+		if best<INF:
+			flashes.append([start+shot.dir*best,Color("fff7dc"),0.12])
+			damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+		elif not wall.is_empty():
+			flashes.append([wall.position-lift,Color("ffb974"),0.1])
+		if best<INF or not wall.is_empty() or shot.time<=0:
+			shots.erase(shot)
 
 func chase(npc,pos,delta):
 	var path = npc.battle_path
@@ -280,32 +339,7 @@ func chase(npc,pos,delta):
 	body.position = body.position.move_toward(point,delta*9)
 
 func shoot():
-	var origin = city.player.position
-	var direction = city.aim
-	var lift = Vector3.UP*1.3
-	var reach = 22.0
-	var ray = PhysicsRayQueryParameters3D.create(origin+lift,origin+lift+direction*reach,1,[city.player.get_rid()])
-	var wall = city.get_world_3d().direct_space_state.intersect_ray(ray)
-	if not wall.is_empty():
-		reach = origin.distance_to(wall.position-lift)
-	# Pedestrians are visual meshes. Intersect the shot with each hostile's
-	# horizontal hit circle and resolve only the first unobstructed hit.
-	var victim = null
-	var best = INF
-	for npc in rivals:
-		var offset = npc.body.position-origin
-		var along = offset.dot(direction)
-		var side_sq = (offset-direction*along).length_squared()
-		if along<=0 or along>reach or side_sq>0.75*0.75:
-			continue
-		var entry = along-sqrt(maxf(0,0.75*0.75-side_sq))
-		if entry<best and clear_line(origin,npc.body.position):
-			victim = npc
-			best = entry
-	if victim!=null:
-		fire(origin,victim,20,Color("ffdc73"))
-	else:
-		shots.append([origin,origin+direction*reach,Color("ffdc73"),0.12])
+	launch(city.player.position,city.aim,20,Color("ffdc73"))
 	cooldown = 0.34
 
 func battle(delta):
@@ -314,8 +348,10 @@ func battle(delta):
 	if clock<=0 or (not defense and city.district!=target and city.v(city.CITY.blocks[target].c).distance_to(pos)>130):
 		finish(false)
 		return
-	var on_foot = life.riding==null
+	var on_foot = life.riding==null and city.impact.stunned<=0
 	for ally in squad:
+		if ally.down>0:
+			continue
 		ally.timer -= delta
 		if ally.timer<=0 and on_foot:
 			var enemy = nearest(ally.body.position,rivals,19)
@@ -323,19 +359,16 @@ func battle(delta):
 				fire(ally.body.position,enemy,10,city.COLORS[org.team])
 				ally.timer = 0.85
 	for npc in rivals:
+		if npc.down>0:
+			continue
 		npc.timer -= delta
 		var origin = npc.body.position
 		var d = origin.distance_to(pos)
 		if not on_foot or d>21 or not clear_line(origin,pos):
 			chase(npc,pos,delta)
 		elif npc.timer<=0:
-			fire(origin,nearest(origin,squad,d),12,Color("ff684e"))
+			fire(origin,nearest(origin,squad,d),12,Color("ff684e"),true)
 			npc.timer = 1.25
-			if hp<=0:
-				finish(false)
-				reset_player()
-				life.say("Downed    •    Back at home    •    Fallen members stay dead")
-				return
 	if rivals.is_empty():
 		if city.district==target and on_foot:
 			hold += delta
@@ -345,6 +378,7 @@ func battle(delta):
 			finish(true)
 
 func reset_player():
+	city.impact.recover_player()
 	life.reset()
 	if org.home>=0:
 		var path = life.walkers[org.home*6+2].path
@@ -355,10 +389,23 @@ func reset_player():
 	hp = 100
 
 func tick(delta,firing):
-	for shot in shots.duplicate():
-		shot[3] -= delta
-		if shot[3]<=0:
-			shots.erase(shot)
+	for flash in flashes.duplicate():
+		flash[2] -= delta
+		if flash[2]<=0:
+			flashes.erase(flash)
+	advance_shots(delta)
+	if hp<=0:
+		if city.impact.stunned<=0:
+			city.impact.ragdoll(city.player.position,city.COLORS[org.team],Vector3(2,2,1),6)
+		if target>=0:
+			finish(false)
+		reset_player()
+		life.say("Downed    •    Back at home")
+		return
+	if city.impact.stunned>0:
+		recruit = false
+		challenge = false
+		firing = false
 	cooldown -= delta
 	follow(delta)
 	if recruit and life.riding==null:
@@ -383,29 +430,80 @@ func tick(delta,firing):
 			npc.hp = minf(60,npc.hp+delta*4)
 	queue_redraw()
 
-func label_at(point,line,color):
-	draw_string(ThemeDB.fallback_font,point,line,HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
+func caption(pos,text,tint,font_size=14,width=-1):
+	draw_string(ThemeDB.fallback_font,pos,text,HORIZONTAL_ALIGNMENT_LEFT,width,font_size,tint)
+
+func plate(p,w,h,tint):
+	draw_rect(Rect2(p,Vector2(w,h)),Color("0c1421ed"))
+	draw_rect(Rect2(p,Vector2(4,h)),tint)
+
+func status():
+	var accent = city.COLORS[org.team]
+	var hot = Color("ff6259") if hp<=30 else Color("54e2ba")
+	var gold = Color("ffda64")
+	var muted = Color("adc0d3")
+	var width = minf(226,size.x*0.36)
+	plate(Vector2(16,16),width,62,hot)
+	caption(Vector2(29,40),"%03d" % ceili(hp),hot,22)
+	caption(Vector2(79,39),"HP",muted,12)
+	caption(Vector2(16+width-91,39),"CREW   %d / 2" % squad.size(),Color.WHITE,13)
+	for i in 10:
+		var segment = (width-24)/10
+		var rect = Rect2(29+i*segment,52,segment-3,12)
+		draw_rect(rect,Color("344454"))
+		rect.size.x *= clampf(hp/10.0-i,0,1)
+		draw_rect(rect,hot)
+	var right = size.x-width-16
+	plate(Vector2(right,16),width,62,accent)
+	caption(Vector2(right+13,40),city.GANGS[org.team].to_upper(),accent,16,width-92)
+	caption(Vector2(right+width-72,40),"%02d / 28" % city.owners.count(org.team),Color.WHITE,15)
+	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
+	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
+	var hint = ""
+	if pending>=0:
+		hint = "DEFEND   /   #%d     •     %ds" % [pending+1,ceili(delay)]
+	elif target>=0:
+		hint = ("DEFEND" if defense else "TAKE")+"   /   #%d    %ds     " % [target+1,ceili(clock)]
+		hint += "%d HOSTILE" % rivals.size() if rivals.size() else "HOLD   %.1fs" % (4-hold)
+	elif border(city.district) and life.riding==null:
+		hint = "[B]   Contest block #%d" % (city.district+1)
+	elif life.riding==null and squad.size()<2 and available()!=null:
+		hint = "[G]   Recruit "+available().title
+	if save_error:
+		hint = "Save failed — check user data folder"
+	if hint!="":
+		var y = 17 if size.x>=800 else 86
+		var w = minf(296,size.x-24)
+		plate(Vector2((size.x-w)*0.5,y),w,35,gold)
+		draw_string(ThemeDB.fallback_font,Vector2((size.x-w)*0.5,y+23),hint,HORIZONTAL_ALIGNMENT_CENTER,w,14,gold)
+	var radar = city.radar
+	var loc = "DOWNTOWN"
+	var tint = muted
+	if city.district>=0:
+		loc = "#%02d  %s" % [city.district+1,city.CITY.blocks[city.district].name]
+		tint = city.COLORS[city.gang(city.district)]
+	plate(radar.position-Vector2(0,44),radar.size.x,44,tint)
+	caption(radar.position+Vector2(10,-26),loc,Color.WHITE,13,radar.size.x-14)
+	caption(radar.position+Vector2(10,-8),city.GANGS[city.gang(city.district)].to_upper() if city.district>=0 else "SPOKANE",tint,12,radar.size.x-14)
+	draw_rect(Rect2(16,size.y-32,244,22),Color("0c1421df"))
+	caption(Vector2(22,size.y-16),"© OpenStreetMap contributors · ODbL",muted,11)
+	if life.riding!=null:
+		var velocity = life.riding.motion.length()
+		var p = Vector2(size.x-156,size.y-114)
+		plate(p,140,65,gold)
+		caption(p+Vector2(13,33),"%03d" % roundi(velocity*3.6),Color.WHITE,28)
+		caption(p+Vector2(78,31),"KM/H",gold,13)
+		for i in 12:
+			var color = gold if velocity*12>life.DRIVER_SPEED*i else Color("364352")
+			draw_rect(Rect2(p+Vector2(14+i*9.6,44),Vector2(7,8)),color)
+	var help = "M  Map    H  Roster    F1  Controls"
+	plate(Vector2(size.x-236,size.y-38),220,26,muted)
+	caption(Vector2(size.x-225,size.y-20),help,Color.WHITE,13)
 
 func _draw():
 	if city==null:
 		return
-	var text = "HP %d   •   Crew %d/2   •   Respect %d   •   %s %d/28" % [ceili(hp),squad.size(),respect,city.GANGS[org.team].left(10),city.owners.count(org.team)]
-	var hint = "H   Organization     •     M   Map"
-	if pending>=0:
-		hint = "Counterattack check   #%d    %ds" % [pending+1,ceili(delay)]
-	elif target>=0:
-		hint = ("DEFEND" if defense else "TAKE")+" #%d   %ds   " % [target+1,ceili(clock)]
-		hint += "LMB   Fire   •   %d rivals" % rivals.size() if rivals.size() else "Hold on foot   %.1fs" % (4-hold)
-	elif border(city.district):
-		hint = "B   Contest this block on foot"
-	elif life.riding==null and squad.size()<2 and available()!=null:
-		hint = "G   Recruit "+available().title
-	if save_error:
-		hint = "Save failed — check user data folder"
-	var panel = Vector2(size.x-430,12)
-	draw_rect(Rect2(panel,Vector2(420,62)),Color("111a25ec"))
-	label_at(panel+Vector2(12,23),text,Color.WHITE)
-	label_at(panel+Vector2(12,48),hint,Color("ffdc73"))
+	status()
 	var cam = city.camera
 	for npc in squad+rivals:
 		if not npc.body.visible:
@@ -418,5 +516,17 @@ func _draw():
 		else:
 			draw_rect(Rect2(point+Vector2(-13,-16),Vector2(26,5)),Color.BLACK)
 			draw_rect(Rect2(point+Vector2(-12,-15),Vector2(24*npc.hp/60,3)),col)
+	for flash in flashes:
+		var p = cam.unproject_position(flash[0]+Vector3.UP*1.3)
+		var distance = 65*flash[2]
+		draw_circle(p,distance*1.7,Color(flash[1],0.2))
+		for j in 5:
+			var dir = Vector2.RIGHT.rotated(j*TAU/5.0)
+			draw_line(p,p+dir*distance,flash[1],1.6,true)
 	for shot in shots:
-		draw_line(cam.unproject_position(shot[0]+Vector3.UP),cam.unproject_position(shot[1]+Vector3.UP),shot[2],2)
+		var tip = shot.pos+Vector3.UP*1.3
+		var point = cam.unproject_position(tip)
+		var tail = cam.unproject_position(tip-shot.dir*1.1)
+		draw_line(tail,point,Color(shot.color,0.35),4,true)
+		draw_line(tail,point,shot.color,1.7,true)
+		draw_circle(point,2,Color.WHITE)

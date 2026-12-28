@@ -43,7 +43,7 @@ func run():
 	var boss = org.members(1)[0]
 	var heir = org.members(1)[1]
 	war.target = boss.block
-	war.fire(scene.player.position,boss,80,Color.WHITE)
+	war.damage(boss,80,Vector3.LEFT)
 	verify(heir.rank==4 and org.members(1)[1].rank==3,"Cascading promotions")
 	war.target = -1
 	var first = war.roster[32]
@@ -85,7 +85,7 @@ func run():
 	rebel.ambition = 99
 	rebel.loyalty = 20
 	war.target = org.members(2)[0].block
-	war.fire(scene.player.position,org.members(2)[0],90,Color.WHITE)
+	war.damage(org.members(2)[0],90,Vector3.LEFT)
 	war.target = -1
 	org.completed()
 	verify(org.next_split>0 and scene.owners.count(4)==1,"NPC secession")
