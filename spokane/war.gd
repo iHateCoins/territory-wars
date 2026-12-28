@@ -20,10 +20,14 @@ var recruit := false
 var trail := []
 var save_path := SAVE
 var save_error := false
+var dirty := false
+var write_in := 0.0
+var refresh_in := 0.0
 
 func setup(world):
 	city = world
 	life = city.life
+	life.pop.war = self
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for npc in life.walkers:
@@ -39,11 +43,16 @@ func setup(world):
 	fronts.setup(self)
 	restore()
 	for g in city.GANGS.size():
-		org.fill(g)
+		org.fill(g,false)
 	if org.team!=0 or city.gang(16)!=org.team:
 		reset_player()
 
+func _exit_tree():
+	if dirty and is_instance_valid(org) and is_instance_valid(fronts):
+		save_state()
+
 func save_state():
+	dirty = false
 	if save_path.is_empty():
 		return
 	var f = FileAccess.open(save_path,FileAccess.WRITE)
@@ -55,7 +64,7 @@ func save_state():
 			posts[npc.title] = npc.block
 			if npc.role=="crew":
 				companions.append(npc.title)
-		f.store_string(JSON.stringify({"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
+		f.store_string(JSON.stringify({"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 			"posts":posts,"crew":companions,"fronts":fronts.pack()}))
 		f.flush()
 		save_error = f.get_error()!=OK
@@ -68,18 +77,20 @@ func restore():
 		return
 	for i in city.owners.size():
 		city.owners[i] = int(data.owners[i])
-	org.unpack(data.get("org",{}))
+	life.pop.unpack(data.get("population",{}))
 	respect = int(data.respect)
+	org.unpack(data.get("org",{}))
 	fallen = data.fallen
 	for npc in roster:
 		if npc.title in fallen:
 			npc.role = "dead"
 			npc.hp = 0
 			npc.body.hide()
+			life.pop.replace_member(npc,city.gang(npc.block),npc.block)
 		else:
 			var post = int(data.get("posts",{}).get(npc.title,npc.block))
 			if post!=npc.block:
-				var path = life.walkers[post*6+2].path
+				var path = life.paths[post]
 				npc.body.position = path.sample_baked(path.get_baked_length()*0.6)
 				patrol(npc,post)
 			if npc.title in data.get("crew",[]):
@@ -91,14 +102,17 @@ func restore():
 			elif city.gang(npc.block)!=npc.team:
 				relocate(npc)
 
+	if not data.has("population"):
+		life.pop.balance()
 	fronts.restore(data.get("fronts",{}))
 
 func patrol(npc,i):
 	npc.block = i
-	npc.path = life.walkers[i*6+2].path
+	npc.detour = []
+	npc.path = life.paths[i]
 	npc.offset = npc.path.get_closest_offset(npc.body.position)
 	npc.body.position = npc.path.sample_baked(npc.offset)
-	npc.role = "patrol"
+	npc.role = "training" if npc.ready>0 else "patrol"
 	npc.anchor = false
 
 func relocate(npc):
@@ -165,6 +179,11 @@ func follow(delta):
 			if body.position.distance_to(pos)>6:
 				body.position = pos+Vector3(2+j,0,0)
 			continue
+		if not fronts.nav.clear(body.position,point):
+			var route = fronts.nav.path(body.position,point)
+			if route.is_empty():
+				continue
+			point = route[0]
 		var dir = point-body.position
 		if dir.length()>0.05:
 			body.rotation.y = atan2(-dir.x,-dir.z)
@@ -178,12 +197,12 @@ func clear_line(a,b,driver=false):
 	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,exclude)
 	return city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
-func launch(origin,direction,power,color,team):
+func launch(origin,direction,power,color,team,personal=false):
 	if direction.length_squared()<0.00001:
 		return
 	flashes.append([origin+direction.normalized()*0.95,color,0.065])
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
-		"damage":power,"color":color,"team":team})
+		"damage":power,"color":color,"team":team,"personal":personal})
 
 func damage(victim,power,impulse):
 	if victim==null:
@@ -206,10 +225,14 @@ func damage(victim,power,impulse):
 			if fronts.inside(victim.body.position,i):
 				block = i
 				break
+		var nearby = victim.body.position.distance_to(city.player.position)<45
 		org.death(victim,block)
-		if victim.team==org.team or victim.body.position.distance_to(city.player.position)<45:
+		var base = victim.block if city.gang(victim.block)==victim.team else city.owners.find(victim.team)
+		if base>=0:
+			life.pop.replace_member(victim,victim.team,base)
+		if victim.team==org.team or nearby:
 			life.say(victim.title+" fell on block #%d" % (block+1))
-		save_state()
+		dirty = true
 
 # Sweep each travelled segment. Moving targets can dodge after launch.
 func advance_shots(delta):
@@ -224,10 +247,14 @@ func advance_shots(delta):
 		var limit = distance if wall.is_empty() else start.distance_to(wall.position-lift)
 		var best = INF
 		var victim = null
-		for idx in range(-1,roster.size()):
-			var person = null if idx<0 else roster[idx]
+		var targets = fronts.candidates(start,distance+3.0)
+		for idx in range(-1,targets.size()):
+			var person = null if idx<0 else targets[idx]
 			if person==null:
 				if shot.team==org.team or not fronts.on_foot():
+					continue
+			elif not person.member:
+				if not shot.personal or not person.body.visible:
 					continue
 			elif person.team==shot.team or not fronts.standing(person):
 				continue
@@ -246,14 +273,17 @@ func advance_shots(delta):
 		shot.pos = end
 		if best<INF:
 			flashes.append([start+shot.dir*best,Color("fff7dc"),0.12])
-			damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+			if victim!=null and not victim.member:
+				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+			else:
+				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 		elif not wall.is_empty():
 			flashes.append([wall.position-lift,Color("ffb974"),0.1])
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)
 
 func shoot():
-	launch(city.player.position,city.aim,20,Color("ffdc73"),org.team)
+	launch(city.player.position,city.aim,20,Color("ffdc73"),org.team,true)
 	cooldown = 0.34
 
 func reset_player():
@@ -263,7 +293,7 @@ func reset_player():
 	if home<0 and city.gang(16)!=org.team:
 		home = city.owners.find(org.team)
 	if home>=0:
-		var path = life.walkers[home*6+2].path
+		var path = life.paths[home]
 		city.player.position = path.sample_baked(0)
 	trail.clear()
 	for npc in squad:
@@ -275,6 +305,15 @@ func tick(delta,firing):
 		flash[2] -= delta
 		if flash[2]<=0:
 			flashes.erase(flash)
+	write_in -= delta
+	if dirty and write_in<=0:
+		save_state()
+		write_in = 2.0
+	life.pop.tick(delta)
+	refresh_in -= delta
+	if refresh_in<=0:
+		fronts.reindex()
+		refresh_in = 0.08
 	advance_shots(delta)
 	if hp<=0:
 		if city.impact.stunned<=0:
@@ -355,6 +394,10 @@ func status():
 	if city.district>=0:
 		loc = "#%02d  %s" % [city.district+1,city.CITY.blocks[city.district].name]
 		tint = city.COLORS[city.gang(city.district)]
+	if city.district>=0:
+		var i = city.district
+		plate(radar.position-Vector2(0,64),radar.size.x,20,tint)
+		caption(radar.position+Vector2(10,-50),"%d RESIDENTS   /   %d GANG" % [life.pop.totals[i],life.pop.quotas[i]],muted,11,radar.size.x-12)
 	plate(radar.position-Vector2(0,44),radar.size.x,44,tint)
 	caption(radar.position+Vector2(10,-26),loc,Color.WHITE,13,radar.size.x-14)
 	caption(radar.position+Vector2(10,-8),city.GANGS[city.gang(city.district)].to_upper() if city.district>=0 else "SPOKANE",tint,12,radar.size.x-14)

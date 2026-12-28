@@ -10,21 +10,23 @@ var events := []
 var conflicts := 0
 var grievances := []
 var next_split := 0
-var locals := []
+var player_rank := 0
+var lottery = RandomNumberGenerator.new()
 
 func setup(controller):
 	war = controller
 	city = war.city
 	for i in war.roster.size():
 		var npc = war.roster[i]
-		npc.rank = 0 if i%3==0 else 1
+		npc.index = i
+		npc.rank = 0
 		npc.ambition = 25+(i*37+13)%75
 		npc.loyalty = 30+(i*29+7)%66
 		npc.leadership = 20+(i*43+17)%81
 		npc.trust = 0
 		npc.wins = 0
 		npc.history = ["Joined "+city.GANGS[npc.team]+" on #%d." % (npc.block+1)]
-		npc.friend = war.roster[i ^ 1].title
+		npc.friend = war.roster[(i ^ 1)%war.roster.size()].title
 		npc.grudge = ""
 	for g in 3:
 		fill(g,false)
@@ -37,7 +39,7 @@ func record(line,npc=null):
 func rank_name():
 	if team!=0:
 		return "Boss"
-	return RANK[mini(3,int(war.respect/10.0))]
+	return RANK[player_rank]
 
 func active(npc):
 	return npc.role!="dead" and npc.role!="retired"
@@ -53,26 +55,64 @@ func members(g):
 	list.sort_custom(func(a,b): return score(a)>score(b))
 	return list
 
-func fill(g,announce=true):
+func openings(rank,count):
+	match rank:
+		4: return 1
+		3: return maxi(1,ceili(count/55.0))
+		2: return maxi(1,ceili(count/14.0))
+		1: return floori(count*0.48)
+	return 0
+
+func player_weight():
+	return clampf(2.0+war.respect*0.65,0.15,200.0)
+
+func fill(g,announce=true,allocation=-1):
 	var list = members(g)
-	for rank in [4,3,2]:
-		if g==team and team!=0 and rank==4:
-			continue
-		var slots = 2 if rank==2 and list.size()>=6 else 1
-		for npc in list:
-			if npc.rank==rank:
+	var count = allocation if allocation>=0 else list.size()
+	if count==0:
+		return
+	for rank in [4,3,2,1]:
+		var slots = openings(rank,count)
+		if g==team and (player_rank==rank or (team!=0 and rank==4)):
+			slots -= 1
+		var eligible = []
+		for n in list:
+			if n.rank==rank:
 				slots -= 1
-		for npc in list:
-			if slots<=0:
+			elif n.rank<rank and n.role!="training":
+				eligible.append(n)
+		while slots>0:
+			var top = -1
+			for n in eligible:
+				top = maxi(top,n.rank)
+			var can_apply = announce and g==team and team==0 and player_rank==rank-1
+			if top<0 and not can_apply:
 				break
-			if npc.rank<rank:
-				npc.rank = rank
-				var line = npc.title+" became "+RANK[rank]+" of "+city.GANGS[g]+"."
+			var winner = null
+			var total = player_weight() if can_apply else 0.0
+			for n in eligible:
+				if n.rank!=top:
+					continue
+				var weight = 0.5+(n.leadership*3+n.loyalty+n.ambition+n.wins*15)/180.0
+				total += weight
+				if not announce:
+					winner = n
+					break
+				if lottery.randf()*total<weight:
+					winner = n
+			if winner==null:
+				player_rank = rank
+				record("You were selected as "+RANK[rank]+" of Foundry.")
+				war.life.say("Promoted   •   "+RANK[rank])
+			else:
+				winner.rank = rank
+				eligible.erase(winner)
+				var line = winner.title+" became "+RANK[rank]+" of "+city.GANGS[g]+"."
 				if announce:
-					record(line,npc)
+					record(line,winner)
 				else:
-					npc.history.push_front(line)
-				slots -= 1
+					winner.history.push_front(line)
+			slots -= 1
 
 func recolor(npc):
 	npc.body.mesh = war.life.appearance_mesh(false,city.COLORS[npc.team],true)
@@ -103,7 +143,7 @@ func death(npc,block):
 		if other.friend==npc.title:
 			other.grudge = npc.title
 			other.history.push_front("Lost "+npc.title+" on #%d." % (block+1))
-	fill(npc.team)
+	fill(npc.team,true,members(npc.team).size()+1)
 	if was_boss:
 		for candidate in members(npc.team):
 			if candidate.rank<4 and candidate.ambition>=65 and candidate.loyalty<65:
@@ -112,45 +152,11 @@ func death(npc,block):
 				record(candidate.title+" was passed over for boss.",candidate)
 				break
 
-# Convert a real civilian slot, preserving the size of the street population.
-func local_recruit(i,restoring=false,g=-1):
-	if i in locals:
-		return
-	var npc = war.life.walkers[i*6+5]
-	locals.append(i)
-	npc.member = true
-	npc.title = war.life.NAMES[i]+" Reed"
-	npc.team = team if g<0 else g
-	npc.role = "patrol"
-	npc.rank = 0
-	npc.hp = 60.0
-	npc.timer = 0.0
-	npc.ambition = 25+(i*31)%75
-	npc.leadership = 30+(i*19)%70
-	npc.loyalty = 55+(i*11)%46
-	npc.trust = 0
-	npc.met = false
-	npc.wins = 0
-	npc.history = []
-	npc.friend = "You" if npc.team==team else city.GANGS[npc.team]
-	npc.grudge = ""
-	war.roster.append(npc)
-	recolor(npc)
-	if not restoring:
-		record(npc.title+" joined from block #%d." % (i+1),npc)
-		fill(npc.team)
-
 func won(i):
 	for npc in war.squad:
 		npc.wins += 1
 		bond(npc,"Fought beside you on #%d." % (i+1))
-		if npc.rank==0:
-			npc.rank = 1
-			record(npc.title+" earned Soldier.",npc)
-	var old = rank_name()
 	war.respect += 10
-	if old!=rank_name():
-		record("You earned "+rank_name()+" in "+city.GANGS[team]+".")
 
 func loyal():
 	var list = []
@@ -168,8 +174,8 @@ func reason(i):
 		return "You lead "+city.GANGS[team]+"."
 	if war.fronts.local_fight():
 		return "Resolve the current conflict first."
-	if war.respect<20:
-		return "Reach Lieutenant at 20 respect."
+	if player_rank<2:
+		return "Earn a Lieutenant vacancy. Reputation improves selection odds."
 	if loyal().size()<2:
 		return "Earn 2 trust with two members. Talk, recruit or win together."
 	if war.life.riding!=null or i<0 or city.gang(i)!=0:
@@ -189,7 +195,7 @@ func transfer(npc,g,i):
 
 func clear_post(i,old):
 	for npc in war.roster:
-		if npc.role=="patrol" and npc.block==i and npc.team==old:
+		if npc.role in ["patrol","training"] and npc.block==i and npc.team==old:
 			war.relocate(npc)
 	fill(old)
 
@@ -205,6 +211,7 @@ func found(label,i):
 		war.patrol(npc,npc.block)
 	war.squad.clear()
 	team = 3
+	player_rank = 4
 	home = i
 	city.GANGS[team] = label
 	city.owners[i] = team
@@ -216,6 +223,7 @@ func found(label,i):
 	clear_post(i,0)
 	fill(team)
 	war.trail.clear()
+	war.life.pop.balance()
 	apply_colors()
 	record("You founded "+label+" on #%d." % (i+1))
 	war.save_state()
@@ -247,6 +255,7 @@ func split():
 				transfer(ally,g,i)
 				break
 		clear_post(i,old)
+		war.life.pop.balance()
 		fill(g)
 		record(npc.title+" broke away from "+city.GANGS[old]+" with #%d." % (i+1),npc)
 		return
@@ -263,9 +272,9 @@ func completed():
 func pack():
 	var people = {}
 	for npc in war.roster:
-		people[npc.title] = {"team":npc.team,"rank":npc.rank,"trust":npc.trust,"wins":npc.wins,
+		people[npc.title] = {"team":npc.team,"rank":npc.rank,"leadership":npc.leadership,"ambition":npc.ambition,"trust":npc.trust,"wins":npc.wins,
 			"loyalty":npc.loyalty,"history":npc.history,"grudge":npc.grudge,"met":npc.met,"served":npc.get("served",false)}
-	return {"locals":locals,"team":team,"home":home,"names":city.GANGS,"people":people,"events":events,
+	return {"rank":player_rank,"team":team,"home":home,"names":city.GANGS,"people":people,"events":events,
 		"conflicts":conflicts,"grievances":grievances,"next_split":next_split}
 
 func unpack(data):
@@ -278,10 +287,24 @@ func unpack(data):
 	conflicts = int(data.conflicts)
 	grievances = data.grievances
 	next_split = int(data.next_split)
-	for i in data.get("locals",[]):
-		local_recruit(int(i),true)
+	if data.has("rank"):
+		player_rank = int(data.rank)
+	else:
+		# M5.2 displayed a computed rank. Preserve it once on migration.
+		player_rank = 4 if team!=0 else clampi(int(war.respect/10.0),0,3)
+		for block in data.get("locals",[]):
+			for n in war.roster:
+				if n.block==int(block) and n.slot>=city.blocks.size()*6:
+					n.title = war.life.NAMES[int(block)]+" Reed"
+					break
 	for npc in war.roster:
+		if not data.people.has(npc.title):
+			npc.team = city.gang(npc.block)
+			npc.rank = 0
+			continue
 		var saved = data.people[npc.title]
+		npc.leadership = int(saved.get("leadership",npc.leadership))
+		npc.ambition = int(saved.get("ambition",npc.ambition))
 		for key in ["team","rank","trust","wins","loyalty"]:
 			npc[key] = int(saved[key])
 		for key in ["history","grudge","met","served"]:

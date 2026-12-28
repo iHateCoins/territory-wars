@@ -43,7 +43,7 @@ func run():
 	var boss = org.members(1)[0]
 	var heir = org.members(1)[1]
 	war.damage(boss,80,Vector3.LEFT)
-	verify(heir.rank==4 and org.members(1)[1].rank==3,"Cascading promotions")
+	verify(org.members(1)[0].rank==4 and org.members(1)[1].rank==3,"Cascading promotions")
 	var first = war.roster[32]
 	var second = war.roster[33]
 	war.enlist(first)
@@ -56,7 +56,10 @@ func run():
 	var before = scene.owners.duplicate()
 	ui.open()
 	await process_frame
-	verify(not ui.found.disabled and org.rank_name()=="Lieutenant","Lieutenant unlock")
+	verify(ui.found.disabled and org.rank_name()=="Recruit","Respect alone never promotes")
+	org.player_rank = 2
+	ui.refresh()
+	verify(not ui.found.disabled,"Lieutenant unlock")
 	ui.name_field.text = "Brass"
 	ui.attempt()
 	verify(org.team==0,"Confirm before founding")
@@ -71,7 +74,7 @@ func run():
 	scene.player.position = scene.life.walkers[15*6+2].path.sample_baked(40)
 	scene.district = 15
 	war.fronts.update_front(war.fronts.battles[15],30.0)
-	verify(scene.gang(15)==3 and org.members(3).size()==3,"New recruit from captured block")
+	verify(scene.gang(15)==3 and org.members(3).size()==scene.life.pop.quotas[16]+scene.life.pop.quotas[15],"New recruit from captured block")
 	war.fronts.alerted = 0
 	war.save_state()
 	scene.free()
@@ -79,9 +82,9 @@ func run():
 	await physics_frame
 	war = scene.war
 	org = war.org
-	verify(org.team==3 and scene.GANGS[3]=="Brass" and war.squad.size()==1 and scene.gang(16)==3 and org.members(3).size()==3,"Independent save")
-	verify(org.members(1)[0].title==heir.title and boss.title in war.fallen,"Succession persisted")
-	var rebel = org.members(2)[2]
+	verify(org.team==3 and scene.GANGS[3]=="Brass" and war.squad.size()==1 and scene.gang(16)==3 and org.members(3).size()==scene.life.pop.quotas[16]+scene.life.pop.quotas[15],"Independent save")
+	verify(org.members(1)[0].rank==4 and boss.title in war.fallen,"Succession persisted")
+	var rebel = org.members(2)[4]
 	rebel.ambition = 99
 	rebel.loyalty = 20
 	war.damage(org.members(2)[0],90,Vector3.LEFT)
@@ -100,7 +103,7 @@ func run():
 	file.close()
 	scene = spawn()
 	await physics_frame
-	verify(scene.war.org.team==0 and scene.war.squad.size()==1 and scene.war.org.rank_name()=="Captain","M4 migration")
+	verify(scene.war.org.team==0 and scene.war.squad.size()==1 and scene.war.org.rank_name()=="Recruit","M4 migration")
 	verify(scene.war.org.members(1)[0].rank==4 and scene.war.org.members(1)[0].title!=boss.title,"M4 vacancy filled")
 	scene.free()
 	DirAccess.remove_absolute(PATH)

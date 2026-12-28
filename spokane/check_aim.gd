@@ -24,6 +24,8 @@ func run():
 		for dir in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
 			scene.face_pointer(scene.camera.unproject_position(pos+Vector3.UP*1.3+dir*8))
 			verify((-scene.model.basis.z).dot(dir)>0.999,"Facing %s at %d" % [dir,height])
+	war.shots.clear()
+	war.fronts.scan_in = 10
 	var click = InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.position = scene.camera.unproject_position(pos+Vector3.UP*1.3+Vector3.RIGHT*10)
@@ -59,6 +61,10 @@ func run():
 	var far = war.roster[1]
 	near.body.position = pos+Vector3.LEFT*8
 	far.body.position = pos+Vector3.LEFT*12
+	for n in scene.life.walkers:
+		if not n.member:
+			n.body.hide()
+	war.fronts.reindex()
 	scene.aim = Vector3.LEFT
 	war.shoot()
 	war.advance_shots(0.09)

@@ -20,7 +20,7 @@ func run():
 	Engine.max_fps = 600
 	var life = world.life
 	print(world.prompt.text)
-	verify(life.walkers.size()==168 and life.cars.size()==56,"Population")
+	verify(life.walkers.size()>700 and world.war.roster.size()==550 and life.cars.size()==56,"Population")
 	var first_walker = life.walkers[2].body.position
 	life.request = KEY_F
 	print(life.tick(0.016,0,0))

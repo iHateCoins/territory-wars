@@ -7,6 +7,9 @@ const DRIVER_SPEED = 23.0
 var world
 var cars := []
 var walkers := []
+var paths := []
+var crowd_frame := 0
+var pop = preload("population.gd").new()
 var riding = null
 var speed := 0.0
 var message := ""
@@ -111,6 +114,7 @@ func populate(city):
 		var lane = route(poly,1.85)
 		var curb = route(poly,4.42)
 		var walk = route(poly,6.47)
+		paths.append(walk)
 		if minf(lane.get_baked_length(),walk.get_baked_length())<30 or curb.get_baked_length()<30:
 			continue
 		var start = world.START
@@ -138,6 +142,8 @@ func populate(city):
 				"title":NAMES[i]+(" Vale" if j==0 else " Park") if member else "Local",
 				"wait":0.0,"pace":rng.randf_range(1.15,1.85)*(-1 if j%2 else 1),
 				"left":rng.randf_range(18,54),"met":false,"anchor":special and j==0})
+
+	pop.populate(self)
 
 func say(line):
 	message = line
@@ -270,20 +276,32 @@ func tick(delta,x,z):
 	traffic(delta)
 	var nearest = null
 	var distance = 5.6
+	crowd_frame = (crowd_frame+1)%6
 	for npc in walkers:
-		if npc.down>0 or (npc.member and npc.role!="patrol"):
+		if not npc.body.visible or npc.down>0 or (npc.member and npc.role!="patrol"):
 			continue
 		var person = npc.body
 		var d = person.position.distance_to(world.player.position)
-		if d<distance and (not npc.member or npc.team==world.war.org.team):
+		var dt = delta
+		if d>100:
+			if npc.slot%6!=crowd_frame:
+				continue
+			dt *= 6
+		if d<5.6 and (nearest==null or (npc.member and not nearest.member) or (npc.member==nearest.member and d<distance)) and (not npc.member or npc.team==world.war.org.team):
 			nearest = npc
 			distance = d
 		if npc.anchor or (d<5.6 and riding==null):
 			continue
-		npc.wait -= delta
+		npc.wait -= dt
 		if npc.wait>0:
 			continue
-		var step = npc.pace*delta
+		# Take occasional shortcuts through accessible lots and courtyards.
+		if npc.has("detour") and not npc.detour.is_empty():
+			person.position = person.position.move_toward(npc.detour[0],dt*abs(npc.pace))
+			if person.position.distance_to(npc.detour[0])<0.2:
+				npc.detour.pop_front()
+			continue
+		var step = npc.pace*dt
 		npc.offset = fposmod(npc.offset+step,npc.path.get_baked_length())
 		var destination = npc.path.sample_baked(npc.offset)
 		var diff = destination-person.position
@@ -293,6 +311,11 @@ func tick(delta,x,z):
 		if npc.left<=0:
 			npc.wait = rng.randf_range(1,4)
 			npc.left = rng.randf_range(18,54)
+			var goal = person.position.lerp(world.v(world.CITY.blocks[npc.block].c),rng.randf_range(0.18,0.63))
+			var nav = world.war.fronts.nav
+			var point = world.v(nav.grid.get_point_position(nav.cell(goal)))
+			if point.distance_to(person.position)>3 and nav.clear(person.position,point):
+				npc.detour = [point,person.position]
 	if world.impact.stunned>0:
 		request = 0
 		return "Recovering"

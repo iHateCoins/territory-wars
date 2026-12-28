@@ -313,7 +313,7 @@ func _physics_process(delta):
 		prompt.text = life.tick(delta,x,z)
 	counter.visible = life.debug
 	if life.debug:
-		counter.text = "%d FPS    %d draws    %d people    %d cars    X %.1f  Z %.1f" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),life.walkers.size()+1-war.fallen.size(),life.cars.size(),player.position.x,player.position.z]
+		counter.text = "%d FPS    %d draws    %d people    %d cars    X %.1f  Z %.1f" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),life.walkers.size()+1-life.pop.pending.size(),life.cars.size(),player.position.x,player.position.z]
 	var pos = player.position
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
@@ -362,5 +362,7 @@ func draw_chart():
 			chart.draw_rect(Rect2(mid-Vector2(16,13),Vector2(32*fight.held/war.fronts.hold_time,4)),COLORS[fight.attack])
 		var c = CITY.blocks[i].c
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Cross on foot and hold   •   G to recruit   •   Left click to fire")
+		if scale_factor>0.65:
+			chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-20,18),"%d / %d" % [life.pop.quotas[i],life.pop.totals[i]],HORIZONTAL_ALIGNMENT_CENTER,40,10)
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Cross on foot and hold   •   G to recruit   •   Gang / population")
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)

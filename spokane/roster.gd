@@ -110,7 +110,7 @@ func cancel_confirmation():
 		names.append(npc.title)
 	var status = org.reason(city.district)
 	if org.team==0:
-		guide.text = "Independence    •    %d/20 respect    •    %d/2 followers    %s\n%s" % [org.war.respect,group.size(),", ".join(names),status if status!="" else "Name your gang to claim only block #%d." % (city.district+1)]
+		guide.text = "Independence    •    %d reputation    •    %d/2 followers    %s\n%s" % [org.war.respect,group.size(),", ".join(names),status if status!="" else "Name your gang to claim only block #%d." % (city.district+1)]
 	else:
 		guide.text = "You lead "+city.GANGS[org.team]+". Use M to find your borders."
 
@@ -136,7 +136,7 @@ func attempt():
 func select_team(index):
 	var g = gang.get_item_id(index)
 	shown = org.members(g)
-	for npc in org.war.roster:
+	for npc in org.war.roster+city.life.pop.archive:
 		if npc.team==g and not org.active(npc):
 			shown.append(npc)
 	list.clear()
@@ -164,7 +164,7 @@ func show_member(index):
 	if index<0:
 		profile.text = "You   /   "+org.rank_name()+"\n\n"
 		if org.team==0:
-			profile.text += "10   Soldier\n20   Lieutenant\n30   Captain\n\nA capture or successful defense earns 10 respect.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
+			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nVictory   +10 reputation\nCivilian death   −15 reputation\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
 		else:
 			profile.text += "Home block #%d\n\nYour captain and lieutenant are chosen from your followers." % (org.home+1)
 		return

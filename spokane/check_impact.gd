@@ -34,7 +34,10 @@ func run():
 	dst.body.position = dst.home.origin
 	npc.body.position = start+Vector3.FORWARD*1.9
 	await physics_frame
+	life.riding = dst
 	impact.sweep(src,Vector3.FORWARD*13,0.016)
+	verify(scene.war.respect==0,"Traffic death penalty excluded")
+	life.riding = null
 	verify(npc.down>0 and not npc.body.visible,"Vehicle triggers knockdown")
 	if npc.down<=0:
 		quit(1)
@@ -70,4 +73,9 @@ func run():
 	impact.update(2)
 	verify(scene.player.visible and scene.player.collision_mask==7,"Player recovered")
 	verify(scene.radar.polygons.size()==28 and scene.radar.clip_contents,"Minimap")
+	life.riding = src
+	npc.body.position = start+Vector3.FORWARD*1.9
+	await physics_frame
+	impact.sweep(src,Vector3.FORWARD*13,0.016)
+	verify(scene.war.respect==-15 and life.pop.civilian_losses==1,"Player vehicle civilian death")
 	quit(1 if failed else 0)

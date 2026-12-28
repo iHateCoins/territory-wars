@@ -7,7 +7,9 @@ const PLAN_INTERVAL = 18.0
 const REGROUP = 70.0
 const SIGHT = 23.0
 const SUPPORT_RADIUS = 145.0
-const MAX_SIDE = 4
+const MAX_SIDE = 9
+var nav = preload("navigation.gd").new()
+var cells = {}
 var war
 var city
 var battles = {}
@@ -28,6 +30,7 @@ func setup(controller):
 	war = controller
 	city = war.city
 	hold_time = city.hold_seconds
+	nav.build(city)
 	for i in city.blocks.size():
 		for j in city.CITY.blocks[i].adj:
 			var shared = []
@@ -44,7 +47,7 @@ func setup(controller):
 			links[Vector2i(i,j)] = mid
 
 func sidewalk(i):
-	return war.life.walkers[i*6+2].path
+	return war.life.paths[i]
 
 func inside(pos,i):
 	return Geometry2D.is_point_in_polygon(Vector2(pos.x,pos.z),city.blocks[i])
@@ -117,36 +120,44 @@ func plan():
 	if choice!=null:
 		start(choice.x,choice.y,false)
 
-# Traverse the patrol loop in the shorter direction before crossing the road.
-func along(route,path,from,to):
-	var a = path.get_closest_offset(from)
-	var length = path.get_baked_length()
-	var distance = wrapf(path.get_closest_offset(to)-a,-length/2,length/2)
-	for step in range(0,int(absf(distance)),4):
-		route.append(path.sample_baked(fposmod(a+step*signf(distance),length)))
-	route.append(path.sample_baked(fposmod(a+distance,length)))
+# Nearby actor buckets bound the work for sight and swept bullets.
+func reindex():
+	cells.clear()
+	for n in war.life.walkers:
+		if not n.body.visible:
+			continue
+		var p = n.body.position
+		var key = Vector2i(floori(p.x/24),floori(p.z/24))
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(n)
+
+func candidates(p,radius):
+	if cells.is_empty():
+		reindex()
+	var result = []
+	for x in range(floori((p.x-radius)/24),floori((p.x+radius)/24)+1):
+		for y in range(floori((p.z-radius)/24),floori((p.z+radius)/24)+1):
+			var key = Vector2i(x,y)
+			if cells.has(key):
+				result.append_array(cells[key])
+	return result
 
 func assign(f,n):
 	var attacking = n.team==f.attack
-	var base = f.source if attacking else f.block
-	var route = []
-	var from = n.body.position
-	if n.block!=base:
-		var bridge = links.get(Vector2i(n.block,base),f.gate)
-		along(route,sidewalk(n.block),from,bridge)
-		from = bridge
-	along(route,sidewalk(base),from,f.gate)
 	var path = sidewalk(f.block)
 	var offset = path.get_closest_offset(f.gate)
-	var spread = (f.units.size()%4-1.5)*2.3
-	route.append(path.sample_baked(fposmod(offset+spread,path.get_baked_length())))
-	n.route = route
+	var spread = (f.units.size()%MAX_SIDE-4)*2.6
+	var point = path.sample_baked(fposmod(offset+spread,path.get_baked_length()))
+	n.detour = []
+	n.route = nav.path(n.body.position,point)
+	n.repath = 0.0
 	n.role = "assault" if attacking else "defend"
 	f.units.append(n)
 
 func reinforce(f):
 	for team in [f.attack,f.owner]:
-		var reserve = MAX_SIDE
+		var reserve = mini(MAX_SIDE,ceili(war.life.pop.quotas[f.block if team==f.owner else maxi(0,f.source)]*0.53))
 		for n in f.units:
 			if n.team==team and war.org.active(n):
 				reserve -= 1
@@ -234,14 +245,15 @@ func resolve(f,taken):
 			n.offset = n.path.get_closest_offset(n.body.position)
 	if taken:
 		war.org.clear_post(i,loser)
-		if winner==war.org.team and winner!=0:
-			war.org.local_recruit(i)
+
 	if winner==war.org.team and f.involved and f.entered:
 		war.org.won(i)
 		result += "   +10 respect"
 		if taken and not war.squad.is_empty():
 			war.patrol(war.squad.pop_back(),i)
 	war.org.record(result)
+	if taken:
+		war.life.pop.balance()
 	war.org.completed()
 	if war.org.team in [winner,loser]:
 		war.life.say(result)
@@ -272,6 +284,7 @@ func update_front(f,delta):
 	for n in f.units:
 		if not war.org.active(n):
 			continue
+		n.repath -= delta
 		move_unit(n,delta)
 		if n.team==f.attack:
 			alive = true
@@ -283,14 +296,15 @@ func update_front(f,delta):
 		resolve(f,false)
 		return
 	if present:
-		# After crossing, defenders pursue the actual foothold along the sidewalk.
+		# Replan toward the actual intruder, including open courtyards.
 		for guard in f.units:
-			if guard.team==f.owner and standing(guard) and guard.route.is_empty():
-				var p = guard.body.position
-				if p.distance_to(lead)>SIGHT or not war.clear_line(p,lead):
-					var path = sidewalk(i)
-					if p.distance_to(path.get_closest_point(lead))>3:
-						along(guard.route,path,p,lead)
+			if guard.team!=f.owner or not standing(guard) or guard.repath>0:
+				continue
+			var p = guard.body.position
+			if p.distance_to(lead)>14 or not war.clear_line(p,lead):
+				var side = float((guard.slot%5)-2)*2.2
+				guard.route = nav.flank(p,lead,side)
+			guard.repath = 1.2+0.1*(guard.slot%4)
 		f.entered = true
 		f.away = 0.0
 		f.held += delta
@@ -329,14 +343,19 @@ func scan():
 			aim = pos
 			distance = origin.distance_squared_to(pos)
 			alerted = 4.0
-		for other in visible:
-			if other.team==n.team:
+		for other in candidates(origin,SIGHT):
+			if not other.member or other.team==n.team or not standing(other):
 				continue
 			var d = origin.distance_squared_to(other.body.position)
 			if d<distance and war.clear_line(origin,other.body.position):
 				aim = other.body.position
 				distance = d
 		if aim==null:
+			if n.role=="patrol" and player_ok and n.team!=war.org.team and origin.distance_to(pos)<36 and inside(pos,n.block):
+				if n.get("search_in",0.0)<=0:
+					n.detour = []
+					n.search = nav.flank(origin,pos,float(n.slot%5-2)*2)
+					n.search_in = 1.3
 			continue
 		var dir = aim-origin
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
@@ -366,6 +385,14 @@ func tick(delta):
 		losses[g] = maxf(0,losses[g]-delta*0.2)
 	for npc in war.roster:
 		npc.timer -= delta
+		if npc.has("search"):
+			npc.search_in -= delta
+			if npc.role=="patrol" and standing(npc) and not npc.search.is_empty() and npc.search_in>0:
+				var p = npc.body.position
+				npc.body.position = p.move_toward(npc.search[0],delta*5.2)
+				npc.wait = 0.2
+				if npc.body.position.distance_to(npc.search[0])<0.35:
+					npc.search.pop_front()
 	scan_in -= delta
 	if scan_in<=0:
 		scan_in = 0.15
@@ -373,19 +400,9 @@ func tick(delta):
 	player_push()
 	if planning:
 		plan_in -= delta
-		reserve_in -= delta
 		if plan_in<=0:
 			plan_in = PLAN_INTERVAL
 			plan()
-		if reserve_in<=0:
-			reserve_in = 75
-			for g in city.GANGS.size():
-				if city.owners.count(g)>0 and war.org.members(g).size()<city.owners.count(g)*2:
-					for i in city.owners.size():
-						if city.gang(i)==g and i not in war.org.locals and not battles.has(i) and war.life.walkers[i*6+5].down<=0:
-							war.org.local_recruit(i,false,g)
-							war.save_state()
-							break
 	for f in battles.values():
 		update_front(f,delta)
 	select_focus()

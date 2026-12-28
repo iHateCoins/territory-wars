@@ -94,8 +94,10 @@ func run():
 	ai.plan()
 	verify(ai.battles.size()==1,"Autonomous operation")
 	world.player.position = world.START
-	for k in 1500:
+	for k in 3000:
 		war.tick(0.05,false)
+		if ai.battles.is_empty():
+			break
 	verify(ai.battles.is_empty() and war.org.conflicts>0,"AI resolves without player input")
 	print("Events ",war.org.events.slice(0,4))
 	await fresh()

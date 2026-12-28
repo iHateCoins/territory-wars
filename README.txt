@@ -1,7 +1,19 @@
-Territory Wars | M5.2 • Downtown Spokane
+Territory Wars | M5.3 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M5.1 • Motion and street HUD
+M5.3 • Population and succession
+Block area determines a fictional population of 30 to 100 residents.
+30% belong to the local gang, rounded per block. For 100 residents,
+30 are gang members and 70 are civilians. Of those civilians, 22 are
+outdoors at a time. The rest are counted indoors. The minimap shows
+local totals. M displays gang slots / residents on each block.
+
+A death opens a vacancy. Promotions work down the ladder and a civilian
+joins as a Recruit. A newcomer replaces that civilian. Recruits train
+for 38 seconds before taking to the street. A territory change shifts
+the local gang slots to the new owner. Tune these values in population.gd.
+
+Motion and street HUD
 F1 toggles the controls guide. The lower-left north-up minimap zooms
 out when driving. White marks your heading, red marks combatants and
 the gold ring tracks a contested or threatened block. Health and crew
@@ -9,13 +21,13 @@ are upper left, rank and territory upper right. F3 shows diagnostics.
 
 Player, crew and rival rounds travel at 46 m/s initially. They slow
 down in flight and expire after 1.55 s. Aim ahead of moving targets.
-Moving vehicles and buildings provide cover. Only rival gang members
-take bullet damage. The firing controls are unchanged.
+Moving vehicles and buildings provide cover. Your shots can kill civilians.
+Each civilian killed by your shots or your car costs 15 reputation.
 
 Vehicles transfer momentum and rotate on offset impacts. Traffic tries
 to rejoin its route after a slide. Normal traffic still uses scripted
-routes. Impacts above 2.8 m/s knock people down. Civilians and allies
-recover. Active rivals can die when struck by a player-driven vehicle.
+routes. Impacts above 2.8 m/s knock people down. Allies recover.
+Your car can kill rivals and can kill civilians from 10 m/s.
 The player takes damage and returns home on defeat. Six linked body
 parts simulate falls. Temporary bodies and vehicle motion are not saved.
 
@@ -41,11 +53,11 @@ restores the car you are currently driving to its original parking space.
 
 Scope
 28 moving cars follow local loops, with 28 more parked along curbs.
-112 civilians walk between stops and 56 crew members occupy their blocks.
+The initial roster has 550 gang members across the 28 blocks.
 Routes are approximate, with no turn restrictions or traffic lights.
 Pedestrians have collision but route followers can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
-Street campaign • M5.2
+Street campaign • M5.3
 All rival gangs fire on sight, including at one another. The player
 can shoot hostile members at any time. Cars and walls provide cover.
 G recruits a nearby friendly member on foot. Up to two can follow you.
@@ -54,7 +66,7 @@ On foot, enter a rival block next to your territory to launch a push.
 From #17, head east along 1st past #16 into #15 if it is still hostile.
 There is no contest key or automatic 40-second counterattack.
 
-Opposing patrols converge on the shared street. Up to four local fighters
+Opposing patrols converge on the shared street. Up to nine local fighters
 per side respond, in addition to the player and crew. Keep at least one
 standing attacker inside the target for 30 continuous seconds. This can
 be you, your squad or NPC attackers. Defenders can fight inside the block.
@@ -68,9 +80,7 @@ at each crossing. H shows gang stability. Both menus pause the action.
 NPCs weigh leadership, loyalty, casualties, available patrols and local
 numbers. Planned attacks need 55 stability and five healthy patrol members.
 The city checks for new offensives every 18 seconds after the first 12.
-Each attacker regroups for 70 seconds after a fight. A short-handed gang
-can recruit a civilian from an owned block every 75 seconds, once per
-block. The player's independent gang leaves offensive orders to the
+Each attacker regroups for 70 seconds after a fight. The player's independent gang leaves offensive orders to the
 player. If you lose your last block, regain a foothold on foot.
 Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 
@@ -79,27 +89,26 @@ Autosaves retain roster changes, casualties, territory, and active fronts.
 The former scheduled counterattack is dropped on upgrade. The player
 returns home on reload. If no attackers are left on site, the hold resets.
 Cars, individual projectiles and player position are temporary.
-Rival reinforcements can cross scenery to reach their patrol loop.
+Combatants pursue through open lots and route around buildings using A*.
 
 Organization and independence
 H pauses play and opens your roster. Esc resumes. Pick a faction from
 the dropdown and a person to inspect their post, rank, friend, trust
 and history. The right column records succession, defections and deaths.
-Player ranks use respect. Soldier at 10, Lieutenant at 20, Captain at 30.
-NPC vacancies go first by rank, then a weighted combination of leadership,
-loyalty, ambition and victories. An ambitious member passed over after a
+Vacancies give you a chance at the next rank. Reputation improves the
+odds without changing your rank directly. M5.2 saves keep the rank
+previously displayed. Leadership, loyalty, ambition and victories
+affect NPC selection. An ambitious member passed over after a
 boss dies can split off with a block and a friend. Up to three NPC gangs
 can form. These transitions are triggered by campaign events.
 
 F introduces you to a member. G enlists them. Each adds one trust the
 first time. A shared victory also adds one. At two trust they will follow.
-At 20 respect with two followers, leave local combat, then stand
+As a Lieutenant or higher with two followers, leave local combat, then stand
 on the Foundry block you want on foot. Press H. Review the two names
 (current crew have priority), enter your name and confirm the split.
 The split autosaves. You become boss of a gold gang and take just that
-one block. Foundry becomes hostile. The first time your new group takes
-another block, one local civilian there joins the roster. This can happen
-once per captured block. The roster, rank changes, loyalties, casualties,
+one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualties,
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
@@ -109,6 +118,7 @@ godot --headless --fixed-fps 600 -s spokane/check_living.gd
 godot --headless -s spokane/check_war.gd
 godot --headless -s spokane/check_aim.gd
 godot --headless -s spokane/check_org.gd
+godot --headless -s spokane/check_population.gd
 godot --headless -s spokane/check_visual.gd
 godot --headless --fixed-fps 60 -s spokane/check_impact.gd
 

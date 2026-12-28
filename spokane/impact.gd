@@ -33,7 +33,7 @@ func setup(world):
 		hit.add_child(shape)
 		npc.body.add_child(hit)
 		npc.hit = hit
-		hit.set_meta("walker",city.life.walkers.find(npc))
+		hit.set_meta("walker",npc.slot)
 		npc.down = 0.0
 		npc.grace = 0.0
 		npc.body.visibility_changed.connect(sync_shape.bind(npc.body,hit))
@@ -124,7 +124,7 @@ func separate():
 	var cells = {}
 	for npc in city.life.walkers:
 		var body = npc.body
-		if not body.visible:
+		if not body.visible or body.position.distance_squared_to(city.player.position)>14400:
 			continue
 		var cell = Vector2i(floori(body.position.x),floori(body.position.z))
 		for x in range(-1,2):
@@ -162,7 +162,8 @@ func update(delta):
 			recover_player()
 			player_grace = 1.5
 	for npc in city.life.walkers:
-		npc.grace = maxf(0,npc.grace-delta)
+		if npc.grace>0:
+			npc.grace = maxf(0,npc.grace-delta)
 		if npc.down<=0:
 			continue
 		npc.down = maxf(0,npc.down-delta)
@@ -178,7 +179,7 @@ func recover_player():
 	city.player.collision_layer = 8
 	city.player.collision_mask = 7
 
-func strike(npc,velocity):
+func strike(npc,velocity,player_driving=false):
 	var speed = velocity.length()
 	if speed<2.8:
 		return
@@ -197,7 +198,10 @@ func strike(npc,velocity):
 		return
 	if not npc.body.visible or npc.grace>0 or npc.down>0:
 		return
-	if npc.member and npc.team!=city.war.org.team and city.life.riding!=null:
+	if not npc.member and player_driving and speed>=10:
+		city.life.pop.civilian_hit(npc,100,impulse)
+		return
+	if npc.member and npc.team!=city.war.org.team and player_driving:
 		city.war.damage(npc,speed*3.5,impulse)
 		if npc.role=="dead":
 			return
@@ -224,4 +228,4 @@ func sweep(car,velocity,dt):
 			if velocity.length()<2.8:
 				npc.body.position += velocity*dt
 			else:
-				strike(npc,velocity)
+				strike(npc,velocity,car==city.life.riding)
