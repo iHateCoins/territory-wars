@@ -213,6 +213,8 @@ func tick(delta,x,z):
 	var nearest = null
 	var distance = 5.6
 	for npc in walkers:
+		if npc.member and npc.role!="patrol":
+			continue
 		var person = npc.body
 		var d = person.position.distance_to(world.player.position)
 		if d<distance:

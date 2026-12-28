@@ -5,6 +5,7 @@ func _initialize():
 
 func run():
 	var world = load("res://spokane/downtown.tscn").instantiate()
+	world.war.save_path = ""
 	root.add_child(world)
 	await physics_frame
 	await physics_frame

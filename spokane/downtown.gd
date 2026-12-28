@@ -15,6 +15,8 @@ var blocks := []
 var zoom := 44.0
 var stride := 0.0
 var district := 16
+var owners := []
+var war = preload("war.gd").new()
 var life = preload("living.gd").new()
 var prompt := Label.new()
 var counter := Label.new()
@@ -137,6 +139,7 @@ func _ready():
 	buildings()
 	for block in CITY.blocks:
 		blocks.append(polygon(block.poly))
+		owners.append(0 if block.c[0]<515 else (1 if block.c[0]<835 else 2))
 	add_child(player)
 	player.position = START
 	player.collision_mask = 3
@@ -176,6 +179,8 @@ func _ready():
 	layer.add_child(counter)
 	counter.position = Vector2(14,96)
 	counter.add_theme_constant_override("outline_size",6)
+	layer.add_child(war)
+	war.setup(self)
 	layer.add_child(chart)
 	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chart.draw.connect(draw_chart)
@@ -191,8 +196,12 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
-		if event.keycode == KEY_R:
-			life.reset()
+		if event.keycode == KEY_R and war.target<0 and not chart.visible:
+			war.reset_player()
+		if event.keycode == KEY_G and not chart.visible:
+			war.recruit = true
+		if event.keycode == KEY_B and not chart.visible:
+			war.challenge = true
 		if event.keycode == KEY_F3:
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
@@ -204,8 +213,7 @@ func _input(event):
 			zoom = minf(90,zoom+4)
 
 func gang(i):
-	var x = CITY.blocks[i].c[0]
-	return 0 if x<515 else (1 if x<835 else 2)
+	return owners[i]
 
 func _physics_process(delta):
 	var x = int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
@@ -215,7 +223,8 @@ func _physics_process(delta):
 		z = 0
 	elif life.riding==null:
 		var direction := Vector3(x,0,z).normalized()
-		player.velocity = direction*(10 if Input.is_key_pressed(KEY_SHIFT) else 5)
+		var pace = 10 if Input.is_key_pressed(KEY_SHIFT) and war.hp>30 else 5
+		player.velocity = direction*pace
 		player.move_and_slide()
 		player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
 		if direction:
@@ -227,7 +236,7 @@ func _physics_process(delta):
 		prompt.text = life.tick(delta,x,z)
 	counter.visible = life.debug
 	if life.debug:
-		counter.text = "%d FPS    %d draws    %d people    %d cars    X %.1f  Z %.1f" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),life.walkers.size()+1,life.cars.size(),player.position.x,player.position.z]
+		counter.text = "%d FPS    %d draws    %d people    %d cars    X %.1f  Z %.1f" % [Engine.get_frames_per_second(),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),life.walkers.size()+1-war.fallen.size(),life.cars.size(),player.position.x,player.position.z]
 	var pos = player.position
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
@@ -241,9 +250,13 @@ func _physics_process(delta):
 	if district>=0:
 		location = "#%02d   %s   /   %s" % [district+1,CITY.blocks[district].name,GANGS[gang(district)]]
 	var controls = "W/S  Drive & reverse     A/D  Steer" if life.riding!=null else "WASD  Walk     Shift  Run"
+	if life.riding==null and war.hp<=30:
+		controls = "WASD  Wounded • Walk only"
 	hud.text = "SPOKANE    •    "+location+"\n"+controls+"     M  Territories     Wheel  Zoom     R  Reset     F3  Stats\nMap © OpenStreetMap contributors · ODbL"
 	if chart.visible:
 		chart.queue_redraw()
+	else:
+		war.tick(delta,Input.is_key_pressed(KEY_SPACE))
 
 func draw_chart():
 	var scale_factor = min(chart.size.x/1150.0,(chart.size.y-100)/680.0)
@@ -255,7 +268,13 @@ func draw_chart():
 			points.append(origin+pt*scale_factor)
 		chart.draw_colored_polygon(points,COLORS[gang(i)].darkened(0.4))
 		points.append(points[0])
-		chart.draw_polyline(points,Color.WHITE if i==district else Color("101822"),3)
+		var edge = Color("ffcf5a") if war.border(i) else Color("101822")
+		if i==district:
+			edge = Color.WHITE
+		if i==war.target or i==war.pending:
+			edge = Color("ff4455")
+		chart.draw_polyline(points,edge,3)
 		var c = CITY.blocks[i].c
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   B to contest on foot   •   G to recruit   •   Space to fire")
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)

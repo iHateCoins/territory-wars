@@ -1,4 +1,4 @@
-Territory Wars | M3 • Downtown Spokane
+Territory Wars | M4 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
 First steps
@@ -19,11 +19,37 @@ Scope
 Routes are approximate, with no turn restrictions or traffic lights.
 Pedestrians have no physical collision and can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
-Territory ownership is static. No save import, succession or combat yet.
+M4 street campaign
+G recruits a nearby Foundry member on foot (up to two). They follow,
+ride with you and fire automatically. M shows gold borders along Foundry.
+From spawn head east along 1st through block 16 to the north side of
+the street in #15. Stand near the sidewalk, then press B to contest it.
+
+Hold Space on foot to fire at the nearest visible rival within 22 m.
+Walls block shots. Cars do not. Colored bars mark fighters. Dots at
+the screen edge point toward distant participants. Sprint is disabled
+at 30 HP or less. Health recovers between fights. In a car Space brakes.
+Clear the defenders and stay on foot inside the block for 4 seconds.
+Each conflict lasts up to 65 seconds. Going down returns you to #17.
+R is disabled during combat. M pauses the simulation.
+
+A victory adds 10 respect. If possible one companion stays as a guard.
+After 40 seconds neighboring survivors may counterattack. Defeat them
+or lose the block. You can recruit the guard again. While a response
+is pending you cannot start another fight. No hostile neighbors means
+no defense is required.
+
+Autosaves in user://spokane_m4.json record ownership, casualties,
+respect, companions, patrol assignments and pending defenses. Restarting
+returns you to #17. Position, health, vehicles, dialogue and exact battle
+timing are temporary. No leadership succession or independent gangs yet.
+Rival reinforcements can cross scenery to reach their patrol loop.
 
 Headless checks (Godot 4.8)
 godot --headless -s spokane/check.gd
 godot --headless --fixed-fps 600 -s spokane/check_living.gd
+
+godot --headless -s spokane/check_war.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
