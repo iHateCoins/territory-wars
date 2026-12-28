@@ -154,7 +154,6 @@ func _ready():
 	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
 	for sign_value in [-1,1]:
 		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
-	model.scale = Vector3.ONE*1.45
 	add_child(life)
 	life.populate(self)
 	add_child(camera)
