@@ -89,6 +89,18 @@ func run():
 	verify(app.city.life.riding==app.city.life.cars[1] and not app.city.player.visible,"Driving restored")
 	await escape()
 	await press("main")
+	await press("influence")
+	await press("accept")
+	var w = app.city.war
+	var opening = w.roster.filter(w.org.active).size()
+	verify(w.live_caps and opening<400,"Influence launch")
+	await escape()
+	await press("main")
+	await press("continue")
+	w = app.city.war
+	verify(w.live_caps and w.roster.filter(w.org.active).size()==opening and w.roster.all(func(n):return n.role!="vacant" or not n.body.visible),"Vacancies restored")
+	await escape()
+	await press("main")
 	for path in [app.auto_path,app.manual_path]:
 		DirAccess.remove_absolute(path)
 	app.free()

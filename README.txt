@@ -1,5 +1,41 @@
-Territory Wars | M6.4 • Downtown Spokane
+Territory Wars | M7.1 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
+
+Tonight's playtest • Choose a new game
+Standard starts with 550 gang members. Influence starts with 337. Both
+include the manpower tools. The modes share a manual slot and an autosave.
+Save manually before starting a second game to keep the first checkpoint.
+Start fresh. Development format 8 skips M5.9 and M6.4 saves.
+
+Try Influence first. Press P, pick #16 just east of your starting block,
+then Shift-click +. Check assigned and incoming counts. Close the map and
+watch helpers travel. Press H to compare recruitment origin, post and
+actual location. After arrival, try Maintain strength. Save and reload
+during a second transfer. Try the same crossing into #15 in Standard.
+
+M7.0–7.1 • Influence and enrollment
+I opens the influence view. Tab cycles Territory, Manpower and Influence.
+Click a friendly block without a base to preview an extra clubhouse and
+hover other blocks to see the change. Click the site again to clear.
+Preview only. No construction or displacement is applied.
+
+The HQ and each completed clubhouse contribute once at their shortest
+friendly distance. Contributions are 100/100/80/40/20/10/5 percent, then
+zero. The sum is capped at 100%. Gold rival figures show projected reach
+into the first adjacent hostile block. Influence mode requires at least
+5% projected reach for ordinary expansion by the player and AI.
+
+In Influence mode, the recruitment ceiling is 30% of residents on interior
+blocks or 15% on borders, scaled by influence. Fractional slots are pooled
+per gang and assigned by largest remainder. Existing members survive cap
+reductions. Vacancies use the individual's home, wherever stationed. Up to
+one recruit per gang starts training every six simulation seconds. Contested
+posts cannot recruit. Training takes 38 seconds. Standard keeps the previous
+30% density and the new assignment rules without these influence gates.
+
+HQ succession and defeat are pending. Losing your only HQ in Influence
+can leave you with no reach and no recruitment. Use a checkpoint or start
+a new game in that case. Standard is available for longer combat tests.
 
 M6.0–6.4 • Orders and garrisons
 Start a new campaign. Press P for manpower, or open M and press Tab.
@@ -19,10 +55,9 @@ Minimums are 8 at a starting HQ, 6 at a clubhouse or construction site
 and 1 elsewhere. All gangs attempt to fill mandatory shortages before
 optional targets. HQ orders take priority. Local defenders can still fight.
 HQ markers currently establish garrison minimums. HQ succession, elimination,
-clubhouse construction and influence-based recruitment belong to M7.
+and clubhouse construction are pending.
 
-Development save format 7 includes positions, origins, assignments,
-in-flight routes and strength targets. Start fresh after M5.9.
+Saves include positions, origins, assignments, routes and strength targets.
 
 M5.9 • Campaign menu and map foundations
 F5 opens the title. Use the mouse or arrows and Enter. New game starts
@@ -117,7 +152,7 @@ The 30% gang share may still feel crowded. Keep the current 550 members
 for this pass and reassess after testing calmer streets, backup response
 time and the difficulty of taking a block solo.
 
-Population and succession
+Standard population and succession
 Block area determines a fictional population of 30 to 100 residents.
 30% belong to the local gang, rounded per block. For 100 residents,
 30 are gang members and 70 are civilians. Of those civilians, 22 are
@@ -225,6 +260,8 @@ one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualt
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
+godot --headless --fixed-fps 60 -s spokane/check_influence.gd
+godot --headless --fixed-fps 60 -s spokane/check_campaign.gd -- --influence
 godot --headless --fixed-fps 60 -s spokane/check_deployment.gd
 godot --headless --fixed-fps 60 -s spokane/check_campaign.gd
 godot --headless --fixed-fps 60 -s spokane/check_menu.gd

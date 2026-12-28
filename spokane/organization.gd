@@ -43,7 +43,7 @@ func rank_name():
 	return RANK[player_rank]
 
 func active(npc):
-	return npc.role!="dead" and npc.role!="retired"
+	return npc.role not in ["dead","retired","vacant"]
 
 func score(npc):
 	return npc.rank*1000+npc.leadership*3+npc.loyalty+npc.ambition+npc.wins*15
@@ -197,6 +197,8 @@ func transfer(npc,g,i):
 
 func clear_post(i,old):
 	war.deployment.changed(i)
+	if war.live_caps:
+		war.life.pop.update_capacity()
 	for npc in war.roster:
 		if npc.role in ["patrol","training"] and npc.block==i and npc.team==old:
 			war.relocate(npc)

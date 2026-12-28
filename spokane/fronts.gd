@@ -153,7 +153,7 @@ func plan():
 			continue
 		for j in city.CITY.blocks[i].adj:
 			var d = city.gang(j)
-			if g==d or battles.has(j):
+			if g==d or battles.has(j) or (war.live_caps and not war.influence.reaches(g,j)):
 				continue
 			var mid = links[Vector2i(i,j)]
 			var push = nearby(g,i,mid)

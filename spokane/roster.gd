@@ -137,7 +137,7 @@ func select_team(index):
 	var g = gang.get_item_id(index)
 	shown = org.members(g)
 	for npc in org.war.roster+city.life.pop.archive:
-		if npc.team==g and not org.active(npc):
+		if npc.team==g and npc.role!="vacant" and not org.active(npc):
 			shown.append(npc)
 	list.clear()
 	if g==org.team:

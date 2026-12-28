@@ -6,6 +6,7 @@ func _initialize():
 
 func run():
 	var c = preload("downtown.tscn").instantiate()
+	c.war.live_caps = "--influence" in OS.get_cmdline_user_args()
 	c.war.save_path = ""
 	root.add_child(c)
 	c.set_physics_process(false)
@@ -13,6 +14,7 @@ func run():
 	var w = c.war
 	var d = w.deployment
 	var count = w.roster.size()
+	print("Initial strength ",w.roster.filter(w.org.active).size(),"   /   ",c.life.pop.quotas.reduce(func(a,b):return a+b))
 	var ok = true
 	for step in 6000:
 		if step%300==0:
@@ -38,7 +40,7 @@ func run():
 				print("Inconsistency at step ",step)
 				break
 		if step%600==599:
-			print((step+1)/10,"s   conflicts ",w.org.conflicts,"   losses ",w.fallen.size(),"   orders ",d.moving.size())
+			print((step+1)/10,"s   conflicts ",w.org.conflicts,"   losses ",w.fallen.size(),"   orders ",d.moving.size(),"   HQs ",d.bases.size(),"   members ",w.roster.filter(w.org.active).size())
 	print("Unique identities, exclusive orders, valid posts and positions   ",ok)
 	c.free()
 	quit(0 if ok else 1)

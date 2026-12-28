@@ -229,7 +229,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     P   Manpower     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     P   Manpower     I   Influence     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -256,12 +256,16 @@ func _input(event):
 			directory.open()
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode==KEY_P or (chart.visible and event.keycode==KEY_TAB):
-			if chart.visible and manpower.active:
+		if event.keycode in [KEY_P,KEY_I] or (chart.visible and event.keycode==KEY_TAB):
+			var current = (2 if manpower.influence_view else 1) if chart.visible and manpower.active else 0
+			var mode = (current+1)%3 if event.keycode==KEY_TAB else (1 if event.keycode==KEY_P else 2)
+			if mode==current or mode==0:
 				manpower.active = false
-				chart.visible = event.keycode==KEY_TAB
-			else:
+				chart.visible = mode==0
+			elif mode==1:
 				manpower.open()
+			else:
+				manpower.open_influence()
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_M:

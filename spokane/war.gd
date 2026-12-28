@@ -3,7 +3,8 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://territory_auto.json"
-const FORMAT = 7
+const FORMAT = 8
+var live_caps = false
 const Geography = preload("geography.gd")
 var initial = null
 var fresh = false
@@ -19,6 +20,7 @@ var shots := []
 var flashes := []
 var hp := 100.0
 var cooldown := 0.0
+var influence = preload("influence.gd").new()
 var deployment = preload("deployment.gd").new()
 var fronts = preload("fronts.gd").new()
 var respect := 0
@@ -42,11 +44,14 @@ func setup(world):
 			npc.timer = 0.0
 			npc.role = "patrol"
 			roster.append(npc)
-	add_child(org)
-	org.setup(self)
 	add_child(fronts)
 	fronts.setup(self)
+	influence.city = city
 	deployment.setup(self)
+	if live_caps:
+		life.pop.opening_strength(self)
+	add_child(org)
+	org.setup(self)
 	if not fresh:
 		restore()
 	for g in city.GANGS.size():
@@ -74,13 +79,13 @@ func snapshot():
 	for npc in roster:
 		posts[npc.title] = npc.block
 		var p = npc.body.position
-		locations[npc.title] = [npc.home_id,p.x,p.z,npc.hp,npc.role=="retired",npc.get("safe_in",0.0)]
+		locations[npc.title] = [npc.home_id,p.x,p.z,npc.hp,npc.role,npc.get("safe_in",0.0)]
 		if npc.role=="crew":
 			companions.append(npc.title)
 	var pos = city.player.position
 	var car = life.cars.find(life.riding)
 	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
-	return {"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
+	return {"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
 		"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
 		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
@@ -134,7 +139,7 @@ static func read_slot(path,profile):
 		return null
 	if not data.org.names is Array or not data.org.people is Dictionary:
 		return null
-	if not data.population.has_all(["slots","serial","losses","arrivals","archive"]) or not data.fronts.has_all(["plan","reserve","rest","losses","fights"]):
+	if not data.has("live_caps") or not data.population.has_all(["hire_in","slots","serial","losses","arrivals","archive"]) or not data.fronts.has_all(["plan","reserve","rest","losses","fights"]):
 		return null
 	if not data.population.slots is Array or not data.fronts.fights is Array:
 		return null
@@ -164,6 +169,7 @@ func restore():
 	if data==null or data.population.slots.size()!=life.walkers.size():
 		return
 	restored = true
+	live_caps = data.live_caps
 	city.geo.conversions = data.properties
 	var p = data.player
 	city.player.position = city.geo.clamp_point(Vector3(p[0],0,p[1]))
@@ -188,8 +194,8 @@ func restore():
 		npc.body.position = Vector3(loc[1],0,loc[2])
 		npc.hp = loc[3]
 		npc.safe_in = loc[5]
-		if loc[4]:
-			npc.role = "retired"
+		if loc[4] in ["retired","vacant"]:
+			npc.role = loc[4]
 			npc.body.hide()
 			continue
 		if npc.title in fallen:
@@ -208,6 +214,8 @@ func restore():
 				relocate(npc)
 
 	deployment.restore(data.deployment)
+	if live_caps:
+		life.pop.update_capacity()
 	fronts.restore(data.get("fronts",{}))
 
 func patrol(npc,i):
@@ -242,7 +250,7 @@ func border(i):
 		return true
 	for j in city.CITY.blocks[i].adj:
 		if city.gang(j)==org.team:
-			return true
+			return not live_caps or influence.reaches(org.team,i)
 	return false
 
 func can_enlist(npc):
@@ -397,7 +405,10 @@ func damage(victim,power,impulse):
 		org.death(victim,block)
 		# A casualty opens a slot at the recruitment origin, never the duty post.
 		var base = victim.home_id
-		life.pop.replace_member(victim,city.gang(base),base)
+		if live_caps:
+			life.pop.vacancy(victim)
+		else:
+			life.pop.replace_member(victim,city.gang(base),base)
 		if victim.team==org.team or nearby:
 			life.say(victim.title+" fell on block #%d" % (block+1))
 		dirty = true

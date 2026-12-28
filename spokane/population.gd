@@ -2,6 +2,7 @@ extends RefCounted
 
 const CIVILIAN_PENALTY = 15
 const TRAINING = 38.0
+var hire_in = 6.0
 var totals := []
 var quotas := []
 var next_id := 10000
@@ -87,6 +88,13 @@ func civilian_hit(n,amount,impulse):
 	refresh_civilian(n)
 	war.dirty = true
 
+func record_departure(old):
+	old.body = dead_view
+	old.role = "dead" if old.hp<=0 else "retired"
+	archive.push_front({"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
+		"block":old.block,"home_id":old.home_id,"friend":old.friend,"loyalty":old.loyalty,"leadership":old.leadership,"ambition":old.ambition,
+		"grudge":old.grudge,"wins":old.wins,"trust":old.trust})
+
 func replace_member(old,g,block,delay=TRAINING):
 	# Preserve the fallen person's record while reusing the physical actor slot.
 	var donor = null
@@ -102,11 +110,8 @@ func replace_member(old,g,block,delay=TRAINING):
 		arrivals += 1
 	var n = old.duplicate()
 	var idx = old.slot
-	old.body = dead_view
-	old.role = "dead" if old.hp<=0 else "retired"
-	archive.push_front({"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
-		"block":old.block,"home_id":old.home_id,"friend":old.friend,"loyalty":old.loyalty,"leadership":old.leadership,"ambition":old.ambition,
-		"grudge":old.grudge,"wins":old.wins,"trust":old.trust})
+	if old.role!="vacant":
+		record_departure(old)
 	n.title = title
 	n.team = g
 	n.rank = 0
@@ -195,6 +200,11 @@ func arrive(n):
 	return false
 
 func tick(dt):
+	if war.live_caps:
+		hire_in -= dt
+		if hire_in<=0:
+			enroll()
+			hire_in = 6.0
 	var budget = 2
 	for n in pending.duplicate():
 		if n.member and n.role!="training":
@@ -213,11 +223,12 @@ func pack():
 	var slots = []
 	for n in life.walkers:
 		slots.append([n.title,n.ready])
-	return {"slots":slots,"serial":next_id,"losses":civilian_losses,"arrivals":arrivals,"archive":archive}
+	return {"hire_in":hire_in,"slots":slots,"serial":next_id,"losses":civilian_losses,"arrivals":arrivals,"archive":archive}
 
 func unpack(data):
 	if data.is_empty():
 		return
+	hire_in = data.hire_in
 	next_id = int(data.serial)
 	civilian_losses = int(data.losses)
 	arrivals = int(data.arrivals)
@@ -231,3 +242,74 @@ func unpack(data):
 			if n.member:
 				n.role = "training"
 			n.body.hide()
+
+# Enrollment is counted by origin, even while a survivor is deployed abroad.
+# Allocate the fractional remainder once per faction, then by largest fraction.
+func update_capacity():
+	var grouped = {}
+	var fractions = []
+	for i in totals.size():
+		var g = war.city.gang(i)
+		var pct = war.influence.coverage(g)[i].percent
+		var raw = totals[i]*pct*(15 if war.deployment.frontline(i) else 30)
+		quotas[i] = floori(raw/10000.0)
+		fractions.append(raw%10000)
+		if not grouped.has(g):
+			grouped[g] = []
+		grouped[g].append(i)
+	for group in grouped.values():
+		var remainder = 0
+		for i in group:
+			remainder += fractions[i]
+		group.sort_custom(func(a,b):return fractions[a]>fractions[b] or (fractions[a]==fractions[b] and a<b))
+		for j in roundi(remainder/10000.0):
+			quotas[group[j]] += 1
+
+func opening_strength(controller):
+	war = controller
+	update_capacity()
+	var free = quotas.duplicate()
+	for n in war.roster:
+		if free[n.home_id]>0:
+			free[n.home_id] -= 1
+		else:
+			n.role = "vacant"
+			n.body.hide()
+
+func vacancy(n):
+	# Leave historic battle lists pointing at the old identity.
+	var empty = n.duplicate()
+	record_departure(n)
+	empty.role = "vacant"
+	empty.ready = 0.0
+	empty.down = 0.0
+	empty.body.hide()
+	life.walkers[n.slot] = empty
+	war.roster[n.index] = empty
+
+func enroll():
+	update_capacity()
+	var open = quotas.duplicate()
+	var free = []
+	for n in war.roster:
+		if n.role=="vacant":
+			free.append(n)
+		elif war.org.active(n):
+			open[n.home_id] -= 1
+	if free.is_empty():
+		return
+	var options = []
+	for i in open.size():
+		if open[i]>0 and not war.fronts.battles.has(i) and war.deployment.bases.get(i)!="Construction":
+			options.append(i)
+	options.sort_custom(func(a,b):return open[a]>open[b])
+	var used = {}
+	for i in options:
+		var g = war.city.gang(i)
+		if used.has(g):
+			continue
+		replace_member(free.pop_back(),g,i)
+		war.dirty = true
+		used[g] = true
+		if free.is_empty():
+			return

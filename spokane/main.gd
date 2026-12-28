@@ -139,7 +139,7 @@ func menu(message=""):
 	notice.text = message
 	if confirm:
 		action("cancel","Cancel")
-		action("accept",{"new":"Start new game","load":"Load saved game","quit":"Exit game","save":"Replace manual save"}[confirm])
+		action("accept",{"influence":"Start influence campaign","new":"Start new game","load":"Load saved game","quit":"Exit game","save":"Replace manual save"}[confirm])
 	elif city:
 		city.release_trigger()
 		city.war.finish_write()
@@ -150,16 +150,17 @@ func menu(message=""):
 		action("main","Main menu")
 		action("quit","Exit game")
 		if not message:
-			notice.text = "Main menu and Exit update the autosave. Your manual save stays separate."
+			notice.text = "%s   •   Main menu and Exit update only the autosave." % ("Influence" if city.war.live_caps else "Standard")
 	else:
 		var automatic = War.read_slot(auto_path,profile)
 		var manual = War.read_slot(manual_path,profile)
 		action("continue",slot_text("Continue",automatic),automatic!=null)
-		action("new","New game")
+		action("new","New game   /   Standard")
+		action("influence","New game   /   Influence")
 		action("load",slot_text("Load game",manual),manual!=null)
 		action("quit","Exit game")
 		if not message:
-			notice.text = "Continue uses the autosave. Load game restores your manual save."
+			notice.text = "Influence limits local recruitment. Continue opens the autosave. Load opens your manual save."
 			if (not automatic and FileAccess.file_exists(auto_path)) or (not manual and FileAccess.file_exists(manual_path)):
 				notice.text = "An incompatible or damaged save was skipped."
 	for b in panel.get_children():
@@ -177,7 +178,7 @@ func choose(id):
 	confirm = ""
 	if not accepted:
 		var warning = ""
-		if id=="new" and FileAccess.file_exists(auto_path):
+		if id in ["new","influence"] and FileAccess.file_exists(auto_path):
 			warning = "Replace the current autosave? Your manual save will be kept."
 		if id=="load":
 			warning = "Restore the manual save and replace current autosave progress?"
@@ -198,9 +199,9 @@ func choose(id):
 		"save":
 			var ok = War.write_snapshot(manual_path,city.war.snapshot())
 			menu("Manual save complete." if ok else "Save failed. Check available space.")
-		"new","continue","load","main","quit":
+		"new","influence","continue","load","main","quit":
 			loading = true
-			notice.text = "Loading…" if id in ["new","continue","load"] else "Closing…"
+			notice.text = "Loading…" if id in ["new","influence","continue","load"] else "Closing…"
 			transition.call_deferred(id)
 
 func transition(id):
@@ -234,7 +235,8 @@ func transition(id):
 		city.profile = profile
 		city.war.save_path = auto_path
 		city.war.initial = data
-		city.war.fresh = id=="new"
+		city.war.fresh = id in ["new","influence"]
+		city.war.live_caps = id=="influence"
 		add_child(city)
 		screen.hide()
 		if id!="continue":
