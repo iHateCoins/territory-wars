@@ -66,8 +66,8 @@ func openings(rank,count):
 func player_weight():
 	return clampf(2.0+war.respect*0.65,0.15,200.0)
 
-func fill(g,announce=true,allocation=-1):
-	var list = members(g)
+func fill(g,announce=true,allocation=-1,roster=null):
+	var list = members(g) if roster==null else roster
 	var count = allocation if allocation>=0 else list.size()
 	if count==0:
 		return
@@ -139,13 +139,14 @@ func recruited(npc):
 func death(npc,block):
 	var was_boss = npc.rank==4
 	record(npc.title+" fell on #%d." % (block+1),npc)
-	for other in members(npc.team):
+	var survivors = members(npc.team)
+	for other in survivors:
 		if other.friend==npc.title:
 			other.grudge = npc.title
 			other.history.push_front("Lost "+npc.title+" on #%d." % (block+1))
-	fill(npc.team,true,members(npc.team).size()+1)
+	fill(npc.team,true,survivors.size()+1,survivors)
 	if was_boss:
-		for candidate in members(npc.team):
+		for candidate in survivors:
 			if candidate.rank<4 and candidate.ambition>=65 and candidate.loyalty<65:
 				candidate.loyalty = maxi(0,candidate.loyalty-20)
 				grievances.append(candidate.title)

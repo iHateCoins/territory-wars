@@ -36,11 +36,16 @@ func run():
 	enemy.body.position = world.player.position+Vector3.LEFT*6
 	ai.scan()
 	war.advance_shots(0.18)
-	verify(war.hp<100 and ai.battles.is_empty(),"Hostile without a contest")
+	verify(war.hp==100 and ai.battles.is_empty() and war.shots.is_empty(),"No combat on sight")
 	world.aim = Vector3.LEFT
 	war.shoot()
 	war.advance_shots(0.18)
-	verify(enemy.hp<60,"Player can return fire at any time")
+	verify(enemy.hp<60 and ai.incidents.has(enemy.team),"Hit triggers local response")
+	ai.scan()
+	war.advance_shots(0.18)
+	verify(war.hp<100,"Victim returns fire")
+	ai.update_incidents(17)
+	verify(ai.incidents.is_empty() and enemy.role=="patrol","Response expires")
 	war.hp = 0
 	war.tick(0.016,false)
 	verify(war.hp==100 and world.player.position==world.START,"Respawn")
@@ -48,6 +53,9 @@ func run():
 	verify(war.border(14) and not war.border(13),"Adjacent expansion")
 	world.district = 14
 	world.player.position = Vector3(534,0,379)
+	ai.player_push()
+	verify(ai.battles.is_empty(),"Walking across a border is peaceful")
+	ai.provoke(war.roster[28])
 	ai.player_push()
 	var f = ai.battles[14]
 	var attackers = f.units.filter(func(n): return n.role=="assault")
@@ -105,6 +113,8 @@ func run():
 		if world.gang(i)==0:
 			world.owners[i] = 1
 	world.district = 16
+	war.roster[0].body.position = world.START
+	ai.provoke(war.roster[0])
 	ai.player_push()
 	ai.update_front(ai.battles[16],30.0)
 	verify(world.gang(16)==0,"Last-block recovery")

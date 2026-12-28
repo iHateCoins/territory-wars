@@ -47,27 +47,53 @@ func setup(world):
 	if org.team!=0 or city.gang(16)!=org.team:
 		reset_player()
 
+var writer = Thread.new()
+
+func finish_write():
+	if writer.is_started():
+		save_error = not writer.wait_to_finish()
+		if save_error:
+			dirty = true
+
 func _exit_tree():
+	finish_write()
 	if dirty and is_instance_valid(org) and is_instance_valid(fronts):
 		save_state()
 
-func save_state():
+func snapshot():
+	var posts = {}
+	var companions = []
+	for npc in roster:
+		posts[npc.title] = npc.block
+		if npc.role=="crew":
+			companions.append(npc.title)
+	return {"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
+		"posts":posts,"crew":companions,"fronts":fronts.pack()}
+
+static func write_snapshot(path,data):
+	var temp = path+".tmp"
+	var file = FileAccess.open(temp,FileAccess.WRITE)
+	if file==null:
+		return false
+	file.store_string(JSON.stringify(data))
+	file.flush()
+	var ok = file.get_error()==OK
+	file.close()
+	return ok and DirAccess.rename_absolute(temp,path)==OK
+
+func save_state(background=false):
+	if background and writer.is_alive():
+		return
+	finish_write()
 	dirty = false
 	if save_path.is_empty():
 		return
-	var f = FileAccess.open(save_path,FileAccess.WRITE)
-	save_error = f==null
-	if f:
-		var posts = {}
-		var companions = []
-		for npc in roster:
-			posts[npc.title] = npc.block
-			if npc.role=="crew":
-				companions.append(npc.title)
-		f.store_string(JSON.stringify({"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
-			"posts":posts,"crew":companions,"fronts":fronts.pack()}))
-		f.flush()
-		save_error = f.get_error()!=OK
+	var data = snapshot()
+	# Only private value data crosses the thread boundary.
+	if background and writer.start(write_snapshot.bind(save_path,data.duplicate(true)))==OK:
+		return
+	save_error = not write_snapshot(save_path,data)
+	dirty = save_error
 
 func restore():
 	if save_path.is_empty() or not FileAccess.file_exists(save_path):
@@ -111,7 +137,8 @@ func patrol(npc,i):
 	npc.detour = []
 	npc.path = life.paths[i]
 	npc.offset = npc.path.get_closest_offset(npc.body.position)
-	npc.body.position = npc.path.sample_baked(npc.offset)
+	if npc.body.visible:
+		npc.detour = fronts.nav.path(npc.body.position,npc.path.sample_baked(npc.offset))
 	npc.role = "training" if npc.ready>0 else "patrol"
 	npc.anchor = false
 
@@ -276,6 +303,8 @@ func advance_shots(delta):
 			if victim!=null and not victim.member:
 				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 			else:
+				if shot.personal and victim!=null:
+					fronts.provoke(victim)
 				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 		elif not wall.is_empty():
 			flashes.append([wall.position-lift,Color("ffb974"),0.1])
@@ -305,19 +334,23 @@ func tick(delta,firing):
 		flash[2] -= delta
 		if flash[2]<=0:
 			flashes.erase(flash)
+	if writer.is_started() and not writer.is_alive():
+		finish_write()
 	write_in -= delta
 	if dirty and write_in<=0:
-		save_state()
-		write_in = 2.0
+		save_state(true)
+		write_in = 6.0
 	life.pop.tick(delta)
 	refresh_in -= delta
-	if refresh_in<=0:
+	if refresh_in<=0 and not shots.is_empty():
 		fronts.reindex()
 		refresh_in = 0.08
 	advance_shots(delta)
 	if hp<=0:
 		if city.impact.stunned<=0:
 			city.impact.ragdoll(city.player.position,city.COLORS[org.team],Vector3(2,2,1),6)
+		for team in fronts.incidents.keys():
+			fronts.end_incident(team)
 		reset_player()
 		fronts.grace = 3.0
 		life.say("Downed    •    Back at home")
@@ -370,7 +403,10 @@ func status():
 	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
 	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
 	var hint = ""
-	if fronts.focus>=0:
+	if not fronts.incidents.is_empty():
+		var incident = fronts.incidents.values()[0]
+		hint = "LOCAL RESPONSE   #%d   •   %ds" % [incident.block+1,ceili(incident.left)]
+	elif fronts.focus>=0:
 		var f = fronts.battles[fronts.focus]
 		var action = "DEFEND" if f.owner==org.team else ("PUSH" if f.attack==org.team else city.GANGS[f.attack].left(8))
 		var state = "%.1f/%ds" % [f.held,fronts.hold_time] if f.held>0 else "Advancing"

@@ -53,7 +53,7 @@ func run():
 	impact.pause_motion(false)
 	impact.update(3)
 	verify(npc.body.visible and npc.down==0,"Civilian recovers")
-	verify(npc.body.position.distance_to(torso.global_position)<2,"Recovery near landing")
+	verify(npc.body.position.distance_to(torso.get_parent().position+torso.position.rotated(Vector3.UP,torso.get_parent().rotation.y))<2,"Recovery near landing")
 	var neighbour = life.walkers[3]
 	neighbour.body.position = npc.body.position
 	impact.separate()
@@ -65,6 +65,7 @@ func run():
 	verify(contact!=null and contact.get_collider()==npc.hit,"Player collides with pedestrians")
 	var victim = scene.war.roster[0]
 	scene.war.damage(victim,90,Vector3.RIGHT*2)
+	verify(impact.dolls[0].root==torso.get_parent(),"Ragdoll reused")
 	verify(impact.dolls.size()==1 and victim.role=="dead" and victim.title in scene.war.fallen,"Combat death and casualty")
 	impact.update(9)
 	verify(impact.dolls.is_empty() and not victim.body.visible,"Cleanup preserves death")
@@ -74,6 +75,7 @@ func run():
 	verify(scene.player.visible and scene.player.collision_mask==7,"Player recovered")
 	verify(scene.radar.polygons.size()==28 and scene.radar.clip_contents,"Minimap")
 	life.riding = src
+	npc = life.walkers[8]
 	npc.body.position = start+Vector3.FORWARD*1.9
 	await physics_frame
 	impact.sweep(src,Vector3.FORWARD*13,0.016)

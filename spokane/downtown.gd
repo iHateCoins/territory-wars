@@ -216,7 +216,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Hold enemy ground\nM   Map     H   Roster     R   Reset     F3   Stats"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Hit rivals, then hold\nM   Map     H   Roster     R   Reset     F3   Stats"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -364,5 +364,5 @@ func draw_chart():
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
 		if scale_factor>0.65:
 			chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-20,18),"%d / %d" % [life.pop.quotas[i],life.pop.totals[i]],HORIZONTAL_ALIGNMENT_CENTER,40,10)
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Cross on foot and hold   •   G to recruit   •   Gang / population")
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Hit a rival, hold on foot   •   G to recruit   •   Gang / population")
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)

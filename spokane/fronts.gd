@@ -18,8 +18,10 @@ var losses = {}
 var links = {}
 var plan_in = 12.0
 var scan_in = 0.0
+var incidents = {}
+const RESPONSE_TIME = 16.0
 var reserve_in = 75.0
-var checkpoint = 5.0
+var checkpoint = 12.0
 var planning = true
 var grace = 0.0
 var alerted = 0.0
@@ -164,7 +166,16 @@ func reinforce(f):
 		var side = f.source if team==f.attack else f.block
 		if side<0:
 			continue
-		for n in nearby(team,side,f.gate):
+		var choices = nearby(team,side,f.gate)
+		# Reserve up to two places for neighboring defenders.
+		if team==f.owner and reserve>0:
+			var backup = choices.filter(func(n): return n.block!=side).slice(0,mini(2,reserve))
+			for n in backup:
+				assign(f,n)
+				reserve -= 1
+		for n in choices:
+			if n.role!="patrol":
+				continue
 			if reserve<=0:
 				break
 			assign(f,n)
@@ -178,7 +189,7 @@ func reclaim(i):
 	battles[i] = f
 	reinforce(f)
 	war.org.record("Your crew is trying to reclaim #%d." % (i+1))
-	war.save_state()
+	war.dirty = true
 
 func start(src,i,player_led):
 	if battles.has(i) or not links.has(Vector2i(src,i)) or city.gang(src)==city.gang(i):
@@ -191,12 +202,94 @@ func start(src,i,player_led):
 	war.org.record("%s pushed from #%d toward %s on #%d." % [city.GANGS[f.attack],src+1,city.GANGS[f.owner],i+1])
 	if war.org.team in [f.attack,f.owner]:
 		war.life.say("Border fight   •   "+city.GANGS[f.attack]+" → #%d" % (i+1))
-	war.save_state()
+	war.dirty = true
+
+func stand_down(n):
+	if n.role not in ["respond","defend","assault"]:
+		return
+	n.role = "patrol"
+	if city.gang(n.block)!=n.team:
+		war.relocate(n)
+	else:
+		n.offset = n.path.get_closest_offset(n.body.position)
+		n.detour = nav.path(n.body.position,n.path.sample_baked(n.offset))
+
+func end_incident(team):
+	var incident = incidents[team]
+	incidents.erase(team)
+	for n in incident.units:
+		stand_down(n)
+
+func provoke(victim):
+	var team = victim.team
+	if team==war.org.team:
+		return
+	alerted = RESPONSE_TIME
+	var i = victim.block
+	for j in city.blocks.size():
+		if city.gang(j)==team and inside(victim.body.position,j):
+			i = j
+			break
+	if battles.has(i) and war.org.team in [battles[i].owner,battles[i].attack]:
+		return
+	if incidents.has(team) and incidents[team].block!=i:
+		end_incident(team)
+	if not incidents.has(team):
+		incidents[team] = {"block":i,"units":[],"left":RESPONSE_TIME}
+	var incident = incidents[team]
+	incident.left = RESPONSE_TIME
+	incident.origin = victim.body.position
+	var units = incident.units
+	units = units.filter(func(n): return n.role=="respond")
+	incident.units = units
+	var choices = nearby(team,i,victim.body.position)
+	if victim.role=="patrol":
+		choices.erase(victim)
+		choices.push_front(victim)
+	for local in [true,false]:
+		var limit = 3 if local else 2
+		for n in units:
+			if (n.block==i)==local:
+				limit -= 1
+		for n in choices:
+			if limit<=0:
+				break
+			if (n.block==i)!=local or n.role!="patrol":
+				continue
+			n.role = "respond"
+			n.route = []
+			n.repath = 0.0
+			n.detour = []
+			units.append(n)
+			limit -= 1
+
+func update_incidents(delta):
+	for team in incidents.keys():
+		var incident = incidents[team]
+		incident.left -= delta
+		var i = incident.block
+		var pos = city.player.position
+		if incident.left<=0 or city.gang(i)!=team or pos.distance_to(incident.origin)>SUPPORT_RADIUS:
+			end_incident(team)
+			continue
+		for n in incident.units:
+			if n.role!="respond" or not standing(n):
+				continue
+			n.repath -= delta
+			var p = n.body.position
+			if n.repath<=0:
+				n.route = [] if p.distance_to(pos)<14 and war.clear_line(p,pos) else nav.flank(p,pos,float(n.slot%5-2)*2)
+				n.repath = 1.2
+			move_unit(n,delta)
 
 func player_push():
 	var i = city.district
 	if i<0 or not on_foot() or battles.has(i) or not war.border(i):
 		return
+	var team = city.gang(i)
+	if not incidents.has(team) or incidents[team].block!=i:
+		return
+	end_incident(team)
 	if city.owners.count(war.org.team)==0:
 		reclaim(i)
 		return
@@ -236,13 +329,10 @@ func resolve(f,taken):
 	for n in f.units:
 		if not war.org.active(n):
 			continue
-		n.role = "patrol"
+		stand_down(n)
 		if taken and n.team==winner and inside(n.body.position,i):
 			war.patrol(n,i)
-		elif city.gang(n.block)!=n.team:
-			war.relocate(n)
-		else:
-			n.offset = n.path.get_closest_offset(n.body.position)
+
 	if taken:
 		war.org.clear_post(i,loser)
 
@@ -257,7 +347,7 @@ func resolve(f,taken):
 	war.org.completed()
 	if war.org.team in [winner,loser]:
 		war.life.say(result)
-	war.save_state()
+	war.dirty = true
 
 func update_front(f,delta):
 	var i = f.block
@@ -323,39 +413,42 @@ func update_front(f,delta):
 		reinforce(f)
 
 func scan():
-	# Acquire visible hostiles independently of territorial ownership or orders.
-	var player_ok = on_foot() or war.life.riding!=null
-	var pos = city.player.position
-	var visible = []
+	# Only mobilized units and the player's crew participate. Keep unrelated
+	# gangs neutral even when two battles share a street.
 	war.rivals.clear()
-	for n in war.roster:
-		if standing(n):
-			visible.append(n)
-			if n.team!=war.org.team and n.body.position.distance_to(pos)<36:
-				war.rivals.append(n)
-	for n in visible:
-		if n.timer>0:
+	for f in battles.values():
+		engage(f.units,f.attack,f.owner)
+	for team in incidents:
+		engage(incidents[team].units,war.org.team,team)
+
+func engage(units,attack,owner):
+	var involved = war.org.team in [attack,owner]
+	var fighters = units.filter(func(n):return standing(n) and n.role in ["assault","defend","respond"])
+	if involved:
+		fighters.append_array(war.squad)
+	var pos = city.player.position
+	for n in fighters:
+		if not standing(n):
 			continue
 		var origin = n.body.position
+		if involved and n.team!=war.org.team and origin.distance_to(pos)<36:
+			war.rivals.append(n)
+		if n.timer>0:
+			continue
 		var distance = SIGHT*SIGHT
 		var aim = null
-		if player_ok and n.team!=war.org.team and origin.distance_squared_to(pos)<distance and war.clear_line(origin,pos,true):
+		if involved and n.team!=war.org.team and (on_foot() or war.life.riding!=null) and origin.distance_squared_to(pos)<distance and war.clear_line(origin,pos,true):
 			aim = pos
 			distance = origin.distance_squared_to(pos)
-			alerted = 4.0
-		for other in candidates(origin,SIGHT):
-			if not other.member or other.team==n.team or not standing(other):
+			alerted = maxf(alerted,4)
+		for other in fighters:
+			if other.team==n.team or not standing(other):
 				continue
 			var d = origin.distance_squared_to(other.body.position)
 			if d<distance and war.clear_line(origin,other.body.position):
 				aim = other.body.position
 				distance = d
 		if aim==null:
-			if n.role=="patrol" and player_ok and n.team!=war.org.team and origin.distance_to(pos)<36 and inside(pos,n.block):
-				if n.get("search_in",0.0)<=0:
-					n.detour = []
-					n.search = nav.flank(origin,pos,float(n.slot%5-2)*2)
-					n.search_in = 1.3
 			continue
 		var dir = aim-origin
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
@@ -385,14 +478,7 @@ func tick(delta):
 		losses[g] = maxf(0,losses[g]-delta*0.2)
 	for npc in war.roster:
 		npc.timer -= delta
-		if npc.has("search"):
-			npc.search_in -= delta
-			if npc.role=="patrol" and standing(npc) and not npc.search.is_empty() and npc.search_in>0:
-				var p = npc.body.position
-				npc.body.position = p.move_toward(npc.search[0],delta*5.2)
-				npc.wait = 0.2
-				if npc.body.position.distance_to(npc.search[0])<0.35:
-					npc.search.pop_front()
+	update_incidents(delta)
 	scan_in -= delta
 	if scan_in<=0:
 		scan_in = 0.15
@@ -408,9 +494,9 @@ func tick(delta):
 	select_focus()
 	checkpoint -= delta
 	if checkpoint<=0:
-		checkpoint = 5
+		checkpoint = 12
 		if not battles.is_empty():
-			war.save_state()
+			war.dirty = true
 
 func local_fight():
 	for f in battles.values():

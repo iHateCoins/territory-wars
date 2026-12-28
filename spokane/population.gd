@@ -70,7 +70,9 @@ func refresh_civilian(n):
 	n.hp = 30.0
 	n.met = false
 	n.offset = fposmod(n.offset+83,n.path.get_baked_length())
-	n.body.position = n.path.sample_baked(n.offset)
+	n.body.hide()
+	n.ready = 0.5
+	pending.append(n)
 	n.detour = []
 	n.wait = 2
 	arrivals += 1
@@ -87,13 +89,13 @@ func civilian_hit(n,amount,impulse):
 	war.org.record(n.title+" killed on #%d. Reputation −%d." % [n.block+1,CIVILIAN_PENALTY])
 	life.say("Civilian killed   •   −%d reputation" % CIVILIAN_PENALTY)
 	refresh_civilian(n)
-	war.save_state()
+	war.dirty = true
 
 func replace_member(old,g,block,delay=TRAINING):
 	# Preserve the fallen person's record while reusing the physical actor slot.
 	var donor = null
 	for person in civilians[block]:
-		if person.down<=0:
+		if person.down<=0 and person.body.visible and offscreen(person.body.position):
 			donor = person
 			break
 	var title = identity()
@@ -144,14 +146,53 @@ func replace_member(old,g,block,delay=TRAINING):
 	if delay>0:
 		pending.append(n)
 
+func offscreen(p):
+	var camera = war.city.camera
+	if camera.is_position_behind(p):
+		return true
+	var rect = camera.get_viewport().get_visible_rect().grow(36)
+	return not rect.has_point(camera.unproject_position(p)) and not rect.has_point(camera.unproject_position(p+Vector3.UP*2.5))
+
+func arrive(n):
+	var nav = war.fronts.nav
+	var goal = n.path.sample_baked(n.offset)
+	var adj = war.city.CITY.blocks[n.block].adj
+	var options = []
+	for j in adj:
+		var path = life.paths[j]
+		for k in 10:
+			var start = path.sample_baked(path.get_baked_length()*fposmod(n.slot*0.618034+k*0.1,1.0))
+			if offscreen(start) and war.fronts.inside(start,j):
+				options.append(start)
+	options.sort_custom(func(a,b):return a.distance_squared_to(goal)<b.distance_squared_to(goal))
+	for start in options.slice(0,5):
+		var route = nav.path(start,goal)
+		if route.is_empty() or route.back().distance_to(goal)>0.2:
+			continue
+		n.body.position = start
+		n.detour = route
+		n.wait = 0.0
+		n.ready = 0.0
+		if n.member:
+			n.role = "patrol"
+		n.body.show()
+		return true
+	return false
+
 func tick(dt):
+	var budget = 2
 	for n in pending.duplicate():
-		n.ready -= dt
-		if n.ready<=0 or n.role!="training":
+		if n.member and n.role!="training":
 			pending.erase(n)
-			if n.role=="training":
-				n.role = "patrol"
-				n.body.show()
+			continue
+		n.ready = maxf(0.001,n.ready-dt)
+		if n.ready>0.001 or budget<=0:
+			continue
+		budget -= 1
+		if arrive(n):
+			pending.erase(n)
+		else:
+			n.ready = 0.8
 
 func pack():
 	var slots = []
@@ -172,7 +213,8 @@ func unpack(data):
 		n.ready = row[1]
 		if n.ready>0:
 			pending.append(n)
-			n.role = "training"
+			if n.member:
+				n.role = "training"
 			n.body.hide()
 
 # Preserve named survivors where their faction has openings. Surplus patrols

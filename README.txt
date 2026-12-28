@@ -1,7 +1,27 @@
-Territory Wars | M5.3 • Downtown Spokane
+Territory Wars | M5.4 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M5.3 • Population and succession
+M5.4 • Local responses
+Walking through rival territory is peaceful unless a conflict is active.
+Hitting a rival with your gun or vehicle calls up to three local members
+and two nearby patrols from neighboring friendly blocks. The response
+lasts 16 seconds after the last hit or ends if you escape the area.
+On foot in the attacked border block, that incident becomes a push.
+Planned NPC offensives continue. Only mobilized fighters and your crew
+seek targets, and separate fights can run on the same street.
+
+Replacements enter on a neighboring block outside the current camera
+view and walk home. If no safe route is available, they wait and retry.
+The minimap caches streets and ownership between captures. Autosaves
+batch combat changes, with active front checkpoints every 12 seconds.
+A worker serializes and writes snapshots. Normal exit flushes changes.
+
+Balance note for a later playtest
+The 30% gang share may still feel crowded. Keep the current 550 members
+for this pass and reassess after testing calmer streets, backup response
+time and the difficulty of taking a block solo.
+
+Population and succession
 Block area determines a fictional population of 30 to 100 residents.
 30% belong to the local gang, rounded per block. For 100 residents,
 30 are gang members and 70 are civilians. Of those civilians, 22 are
@@ -57,12 +77,11 @@ The initial roster has 550 gang members across the 28 blocks.
 Routes are approximate, with no turn restrictions or traffic lights.
 Pedestrians have collision but route followers can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
-Street campaign • M5.3
-All rival gangs fire on sight, including at one another. The player
-can shoot hostile members at any time. Cars and walls provide cover.
+Street campaign
+Cars and walls provide cover.
 G recruits a nearby friendly member on foot. Up to two can follow you.
 Aim with the mouse and hold left click to shoot. Vehicles cannot capture.
-On foot, enter a rival block next to your territory to launch a push.
+Hit a rival and stand on their border block on foot to launch a push.
 From #17, head east along 1st past #16 into #15 if it is still hostile.
 There is no contest key or automatic 40-second counterattack.
 
@@ -81,7 +100,7 @@ NPCs weigh leadership, loyalty, casualties, available patrols and local
 numbers. Planned attacks need 55 stability and five healthy patrol members.
 The city checks for new offensives every 18 seconds after the first 12.
 Each attacker regroups for 70 seconds after a fight. The player's independent gang leaves offensive orders to the
-player. If you lose your last block, regain a foothold on foot.
+player. If you lose your last block, provoke a rival and hold their block.
 Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 
 Earn 10 respect for a successful capture or defense you participated in.
@@ -119,6 +138,7 @@ godot --headless -s spokane/check_war.gd
 godot --headless -s spokane/check_aim.gd
 godot --headless -s spokane/check_org.gd
 godot --headless -s spokane/check_population.gd
+godot --headless --fixed-fps 60 -s spokane/check_response.gd
 godot --headless -s spokane/check_visual.gd
 godot --headless --fixed-fps 60 -s spokane/check_impact.gd
 

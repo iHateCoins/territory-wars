@@ -3,6 +3,8 @@ extends Node3D
 # Layers: 1 buildings, 2 vehicles, 4 pedestrians, 8 player, 16 pavement.
 var city
 var dolls := []
+var spare := []
+const POOL_SIZE = 4
 var stunned := 0.0
 var paused := false
 var player_torso
@@ -39,17 +41,36 @@ func setup(world):
 		npc.body.visibility_changed.connect(sync_shape.bind(npc.body,hit))
 		sync_shape(npc.body,hit)
 
+	# Warm the meshes, shapes and joints before the first street impact.
+	for i in POOL_SIZE:
+		var rig = build_rig()
+		add_child(rig)
+		recycle(rig)
+
+func recycle(rig):
+	if spare.size()>=POOL_SIZE:
+		rig.queue_free()
+	else:
+		remove_child(rig)
+		spare.append(rig)
+
+func _exit_tree():
+	for rig in spare:
+		rig.free()
+	spare.clear()
+
 func sync_shape(view,hit):
 	hit.collision_layer = 4 if view.is_visible_in_tree() else 0
 
-func piece(root,p,dims,tint,mass,velocity):
+func piece(root,p,dims,tint,mass):
 	var rb = RigidBody3D.new()
 	rb.position = p
 	rb.mass = mass
 	rb.collision_layer = 0
 	rb.collision_mask = 17
 	rb.continuous_cd = true
-	rb.linear_velocity = velocity
+	rb.set_meta("rest",p)
+	rb.set_meta("coat",tint==Color.WHITE)
 	rb.angular_damp = 1.8
 	rb.physics_material_override = PhysicsMaterial.new()
 	rb.physics_material_override.friction = 0.82
@@ -68,25 +89,39 @@ func piece(root,p,dims,tint,mass,velocity):
 	root.add_child(rb)
 	return rb
 
-func ragdoll(pos,tint,velocity,seconds):
+func build_rig():
 	var root = Node3D.new()
-	add_child(root)
-	root.position = pos
-	root.rotation.y = atan2(-velocity.x,-velocity.z)
-	var torso = piece(root,Vector3(0,1.26,0),Vector3(0.72,0.8,0.45),tint,9,velocity)
-	torso.angular_velocity = Vector3.UP.cross(velocity.normalized())*4
+	var tint = Color.WHITE
+	var torso = piece(root,Vector3(0,1.26,0),Vector3(0.72,0.8,0.45),tint,9)
 	var parts = [[Vector3(0,1.94,0),Vector3(0.48,0.51,0.46),Color("bb8362"),Vector3(0,1.67,0)]]
 	for side in [-1,1]:
 		parts.append([Vector3(side*0.5,1.22,0),Vector3(0.23,0.78,0.26),tint,Vector3(side*0.4,1.52,0)])
 		parts.append([Vector3(side*0.2,0.51,0),Vector3(0.31,0.77,0.34),Color("203144"),Vector3(side*0.2,0.89,0)])
 	for part in parts:
-		var limb = piece(root,part[0],part[1],part[2],2,velocity)
-		limb.angular_velocity = Vector3(2,part[0].x*3,part[0].x*7)
+		var limb = piece(root,part[0],part[1],part[2],2)
 		var pin = PinJoint3D.new()
 		root.add_child(pin)
 		pin.position = part[3]
 		pin.node_a = pin.get_path_to(torso)
 		pin.node_b = pin.get_path_to(limb)
+	return root
+
+func ragdoll(pos,tint,velocity,seconds):
+	var root = build_rig() if spare.is_empty() else spare.pop_back()
+	root.position = pos
+	root.rotation.y = atan2(-velocity.x,-velocity.z)
+	var torso = root.get_child(0)
+	for rb in root.get_children():
+		if rb is RigidBody3D:
+			var p = rb.get_meta("rest")
+			rb.transform = Transform3D(Basis.IDENTITY,p)
+			rb.freeze = false
+			rb.sleeping = false
+			rb.linear_velocity = velocity
+			rb.angular_velocity = Vector3.UP.cross(velocity.normalized())*4 if rb==torso else Vector3(2,p.x*3,p.x*7)
+			if rb.get_meta("coat"):
+				rb.get_child(1).mesh.material.albedo_color = tint
+	add_child(root)
 	dolls.append({"root":root,"time":seconds})
 	return torso
 
@@ -147,11 +182,6 @@ func update(delta):
 	player_grace = maxf(0,player_grace-delta)
 	separate()
 
-	for doll in dolls.duplicate():
-		doll.time -= delta
-		if doll.time<=0:
-			doll.root.queue_free()
-			dolls.erase(doll)
 	if stunned>0:
 		stunned = maxf(0,stunned-delta)
 		if is_instance_valid(player_torso):
@@ -172,6 +202,12 @@ func update(delta):
 			npc.offset = npc.path.get_closest_offset(npc.body.position)
 			npc.body.visible = npc.get("role","")!="crew" or city.life.riding==null
 			npc.grace = 1.5
+
+	for doll in dolls.duplicate():
+		doll.time -= delta
+		if doll.time<=0:
+			recycle(doll.root)
+			dolls.erase(doll)
 
 func recover_player():
 	stunned = 0
@@ -202,6 +238,7 @@ func strike(npc,velocity,player_driving=false):
 		city.life.pop.civilian_hit(npc,100,impulse)
 		return
 	if npc.member and npc.team!=city.war.org.team and player_driving:
+		city.war.fronts.provoke(npc)
 		city.war.damage(npc,speed*3.5,impulse)
 		if npc.role=="dead":
 			return
