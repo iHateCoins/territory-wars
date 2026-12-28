@@ -131,6 +131,10 @@ func paint():
 			continue
 		var low = rows[i].assigned<d.minimum(i)
 		var base = d.bases.get(i,"")
+		if base=="Construction":
+			base = "BUILD"
+		elif base=="Clubhouse":
+			base = "CLUB"
 		var name = base if base!="" else "#%d" % (i+1)
 		label(at.x-30,at.y-3,name,12,GOLD if base!="" else Color.WHITE,60,true)
 		label(at.x-30,at.y+16,str(rows[i].assigned),17,ALERT if low else Color.WHITE,60,true)
@@ -169,34 +173,113 @@ func paint():
 func open_influence():
 	open()
 	influence_view = true
-	preview = -1
+	pick(-1)
+
+const PREVIOUS = Rect2(760,329,42,32)
+const NEXT = Rect2(995,329,42,32)
+const BUILD_BUTTON = Rect2(760,500,278,44)
+const PLAN = Rect2(760,207,278,114)
+var property_id = -1
+var confirming = false
+
+func site_transform(i):
+	var shape = city.blocks[i]
+	var bounds = Rect2(shape[0],Vector2.ZERO)
+	for p in shape:
+		bounds = bounds.expand(p)
+	var k = minf((PLAN.size.x-10)/bounds.size.x,(PLAN.size.y-10)/bounds.size.y)
+	return Transform2D(0,PLAN.get_center()-bounds.get_center()*k).scaled_local(Vector2.ONE*k)
+
+func pick(i):
+	preview = i
+	confirming = false
+	property_id = -1
 	preview_field = []
+	if i<0:
+		return
+	var projects = city.war.projects
+	if projects.sites.has(i):
+		property_id = projects.sites[i].building
+	elif not d.bases.has(i) and not city.geo.by_block[i].is_empty():
+		property_id = city.geo.by_block[i][0]
+		preview_field = city.war.influence.forecast(city.war.org.team,i)
 
 func influence_click(pixel):
 	var p = layout().affine_inverse()*pixel
-	var i = city.geo.locate((p-origin)/factor)
-	if i>=0 and city.gang(i)==city.war.org.team and not d.bases.has(i) and i!=preview:
-		preview = i
-		preview_field = city.war.influence.forecast(city.war.org.team,i)
-	else:
-		preview = -1
-		preview_field = []
+	var projects = city.war.projects
+	if p.x<730:
+		var i = city.geo.locate((p-origin)/factor)
+		pick(i if i>=0 and city.gang(i)==city.war.org.team and not d.bases.has(i) and i!=preview else -1)
+	elif preview>=0 and property_id>=0:
+		var ids = city.geo.by_block[preview]
+		if PREVIOUS.has_point(p) or NEXT.has_point(p):
+			var step = 1 if NEXT.has_point(p) else -1
+			property_id = ids[posmod(ids.find(property_id)+step,ids.size())]
+			confirming = false
+		elif PLAN.has_point(p):
+			var at = site_transform(preview).affine_inverse()*p
+			for id in ids:
+				if Geometry2D.is_point_in_polygon(at,city.occlusion.footprints[id]):
+					property_id = id
+					confirming = false
+					break
+		elif BUILD_BUTTON.has_point(p) and projects.reason(city.war.org.team,preview)=="":
+			if not confirming:
+				confirming = true
+			elif projects.begin(city.war.org.team,preview,property_id):
+				selected = preview
+				pick(-1)
+		else:
+			confirming = false
 	chart.queue_redraw()
 
+func draw_picker(i):
+	var projects = city.war.projects
+	var b = city.geo.buildings[property_id]
+	var xf = site_transform(i)
+	chart.draw_rect(PLAN,INK)
+	chart.draw_colored_polygon(xf*city.blocks[i],Color("253b4c"))
+	for id in city.geo.by_block[i]:
+		var poly = xf*city.occlusion.footprints[id]
+		chart.draw_colored_polygon(poly,GOLD if id==property_id else Color("658093"))
+		poly.append(poly[0])
+		chart.draw_polyline(poly,INK,1.2,true)
+	button(PREVIOUS,"‹")
+	button(NEXT,"›")
+	label(805,350,"Building %03d" % (property_id+1),16,Color.WHITE,186,true)
+	var old = city.life.pop.totals[i]
+	var remaining = projects.new_total(i,property_id)
+	label(762,387,"%d m²   /   %d floors   /   %d displaced" % [roundi(b.area),b.floors,old-remaining],14,MUTED,275)
+	label(762,411,"Population    %d → %d" % [old,remaining],16,GOLD)
+	label(762,439,"3 min build   •   6 defenders",15)
+	label(762,461,"No recruitment during work.",14,MUTED)
+	label(762,482,"5 min cooldown after completion.",14,MUTED)
+	var blocked = projects.reason(city.war.org.team,i)
+	if blocked!="":
+		chart.draw_rect(BUILD_BUTTON,INK)
+		label(760,528,blocked,15,ALERT,278,true)
+	else:
+		button(BUILD_BUTTON,"Confirm conversion" if confirming else "Build clubhouse")
+
 func estimate(i,field):
-	return city.life.pop.totals[i]*(0.15 if d.frontline(i) else 0.30)*field[i].percent/100.0
+	if city.war.projects.building(i):
+		return 0.0
+	var total = city.life.pop.totals[i]
+	if i==preview and property_id>=0 and is_same(field,preview_field):
+		total = city.war.projects.new_total(i,property_id)
+	return total*(0.15 if d.frontline(i) else 0.30)*field[i].percent/100.0
 
 func paint_influence():
 	var team = city.war.org.team
 	var live = city.war.influence.coverage(team)
-	var field = preview_field if preview>=0 else live
+	var field = preview_field if not preview_field.is_empty() else live
 	var hover = city.geo.locate((mouse-origin)/factor)
 	var focus = hover if hover>=0 else (preview if preview>=0 else selected)
 	var before = 0.0
 	var after = 0.0
 	var affected = 0
 	label(24,43,"INFLUENCE",27)
-	label(237,41,"Click a friendly block to preview a clubhouse",16,MUTED)
+	label(237,41,"Select a friendly block to compare buildings",16,MUTED)
 	label(752,40,"TAB   Territory map       M   Resume",16,GOLD)
 	chart.draw_line(Vector2(24,63),Vector2(1056,63),Color("35475b"),2)
 	for i in areas.size():
@@ -214,20 +297,30 @@ func paint_influence():
 		var c = city.CITY.blocks[i].c
 		var at = origin+Vector2(c[0],c[1])*factor
 		var name = "SITE" if i==preview else d.bases.get(i,"#%d" % (i+1))
+		if city.war.projects.sites.has(i):
+			name = "BUILD" if city.war.projects.building(i) else "CLUB"
 		label(at.x-32,at.y-3,name,12,GOLD if i==preview or d.bases.has(i) else MUTED,64,true)
 		if own or percent>0:
 			label(at.x-30,at.y+15,"%d%%" % percent,15,Color.WHITE if own else GOLD,60,true)
 		if percent>live[i].percent:
 			chart.draw_polyline(areas[i],GREEN,2,true)
+	if preview>=0:
+		chart.draw_polyline(areas[preview],GOLD,3,true)
 	if focus>=0:
 		chart.draw_polyline(areas[focus],GOLD,3,true)
 	label(24,550,"White   Controlled     •     Gold   Reach into rival territory     •     Green edge   Gain",15,MUTED)
-	label(24,575,"Click the site again to clear. Preview never starts construction.    © OpenStreetMap contributors",13,MUTED)
+	label(24,575,"Select a footprint or use the arrows. Click the block again to clear.    © OpenStreetMap contributors",13,MUTED)
 	chart.draw_rect(Rect2(740,83,320,482),Color("132331"))
 	label(762,119,"LIVE COVERAGE" if preview<0 else "PREVIEW    /    #%d" % (preview+1),19,GOLD)
 	label(762,150,"Potential recruits   %.1f → %.1f" % [before,after],16)
 	label(762,174,("Live caps" if city.war.live_caps else "Forecast only")+"   •   %d blocks gain" % affected,14,MUTED)
 	chart.draw_line(Vector2(762,196),Vector2(1035,196),Color("35475b"),1)
+	if preview>=0:
+		if property_id>=0:
+			draw_picker(preview)
+		else:
+			label(762,245,"No mapped building here.",16,MUTED)
+		return
 	if focus<0:
 		return
 	label(762,229,"#%d   %s" % [focus+1,city.CITY.blocks[focus].name],18,Color.WHITE,275)
@@ -244,8 +337,18 @@ func paint_influence():
 		label(762,316,"Outside the six-block radius",15,ALERT)
 	if own:
 		label(762,446,"Frontline   /   15%" if d.frontline(focus) else "Interior   /   30%",16)
-		label(762,472,"Potential recruits   %.2f" % estimate(focus,field),15,MUTED)
+		label(762,472,"Recruitment paused" if city.war.projects.building(focus) else "Potential recruits   %.2f" % estimate(focus,field),15,MUTED)
 	else:
 		label(762,446,"Within reach" if field[focus].percent>0 else "Out of reach",16)
-	label(762,514,"Stacks up to 100%. The preview",14,MUTED)
-	label(762,536,"excludes property displacement.",14,MUTED)
+	var projects = city.war.projects
+	var current = projects.active(team)
+	if projects.sites.has(focus):
+		var site = projects.sites[focus]
+		label(762,513,"Building %03d   /   Block #%d" % [site.building+1,focus+1],15,GOLD)
+		label(762,537,"Construction   "+projects.clock(site.left) if site.left>0 else "Clubhouse operational",15,MUTED)
+	elif current>=0:
+		label(762,519,"Building on #%d   •   %s" % [current+1,projects.clock(projects.sites[current].left)],16,GOLD)
+	elif projects.cooldowns.has(team):
+		label(762,519,"Next build in "+projects.clock(projects.cooldowns[team]),16,GOLD)
+	else:
+		label(762,519,"Select a block to compare sites.",15,MUTED)

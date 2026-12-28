@@ -149,7 +149,7 @@ func plan():
 		var g = city.gang(i)
 		if not ready.has(g):
 			ready[g] = eligible(g)
-		if not ready[g] or battles.has(i):
+		if not ready[g] or battles.has(i) or war.projects.building(i):
 			continue
 		for j in city.CITY.blocks[i].adj:
 			var d = city.gang(j)
@@ -217,6 +217,8 @@ func reinforce(f):
 		if team==f.attack and f.elapsed>=hold_time and not (f.involved and team==war.org.team) and stability(team)<STABILITY_MIN:
 			continue
 		var reserve = mini(MAX_SIDE,ceili(war.life.pop.quotas[f.block if team==f.owner else maxi(0,f.source)]*0.53))
+		if team==f.owner:
+			reserve = maxi(reserve,war.deployment.minimum(f.block))
 		for n in f.units:
 			if n.team==team and war.org.active(n):
 				reserve -= 1
@@ -249,6 +251,8 @@ func reclaim(i):
 	war.dirty = true
 
 func start(src,i,player_led):
+	if not player_led and war.projects.building(src):
+		return
 	if battles.has(i) or not links.has(Vector2i(src,i)) or city.gang(src)==city.gang(i):
 		return
 	var f = {"attack":city.gang(src),"owner":city.gang(i),"block":i,"source":src,

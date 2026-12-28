@@ -40,7 +40,7 @@ func run():
 				print("Inconsistency at step ",step)
 				break
 		if step%600==599:
-			print((step+1)/10,"s   conflicts ",w.org.conflicts,"   losses ",w.fallen.size(),"   orders ",d.moving.size(),"   HQs ",d.bases.size(),"   members ",w.roster.filter(w.org.active).size())
+			print((step+1)/10,"s   conflicts ",w.org.conflicts,"   losses ",w.fallen.size(),"   orders ",d.moving.size(),"   bases ",d.bases.size(),"   members ",w.roster.filter(w.org.active).size())
 	print("Unique identities, exclusive orders, valid posts and positions   ",ok)
 	c.free()
 	quit(0 if ok else 1)

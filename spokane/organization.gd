@@ -197,6 +197,7 @@ func transfer(npc,g,i):
 
 func clear_post(i,old):
 	war.deployment.changed(i)
+	war.projects.captured(i)
 	if war.live_caps:
 		war.life.pop.update_capacity()
 	for npc in war.roster:

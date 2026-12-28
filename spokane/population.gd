@@ -210,6 +210,8 @@ func tick(dt):
 		if n.member and n.role!="training":
 			pending.erase(n)
 			continue
+		if n.member and war.projects.building(n.home_id):
+			continue
 		n.ready = maxf(0.001,n.ready-dt)
 		if n.ready>0.001 or budget<=0:
 			continue
@@ -251,6 +253,8 @@ func update_capacity():
 	for i in totals.size():
 		var g = war.city.gang(i)
 		var pct = war.influence.coverage(g)[i].percent
+		if war.projects.building(i):
+			pct = 0
 		var raw = totals[i]*pct*(15 if war.deployment.frontline(i) else 30)
 		quotas[i] = floori(raw/10000.0)
 		fractions.append(raw%10000)

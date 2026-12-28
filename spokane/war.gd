@@ -3,7 +3,7 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://territory_auto.json"
-const FORMAT = 8
+const FORMAT = 9
 var live_caps = false
 const Geography = preload("geography.gd")
 var initial = null
@@ -20,6 +20,7 @@ var shots := []
 var flashes := []
 var hp := 100.0
 var cooldown := 0.0
+var projects = preload("sites.gd").new()
 var influence = preload("influence.gd").new()
 var deployment = preload("deployment.gd").new()
 var fronts = preload("fronts.gd").new()
@@ -48,6 +49,7 @@ func setup(world):
 	fronts.setup(self)
 	influence.city = city
 	deployment.setup(self)
+	projects.setup(self)
 	if live_caps:
 		life.pop.opening_strength(self)
 	add_child(org)
@@ -86,7 +88,7 @@ func snapshot():
 	var car = life.cars.find(life.riding)
 	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
 	return {"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
-		"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
+		"projects":projects.pack(),"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
 		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
 
@@ -127,7 +129,7 @@ static func read_slot(path,profile):
 	var key = data.get("map")
 	if not key is Array or key.size()!=3 or key[0]!=profile.id or key[1]!=profile.version or key[2]!=profile.seed:
 		return null
-	for field in ["org","fronts","posts","population","properties","deployment","locations"]:
+	for field in ["org","fronts","posts","population","properties","deployment","locations","projects"]:
 		if not data.get(field) is Dictionary:
 			return null
 	for field in ["owners","crew","fallen","player"]:
@@ -151,6 +153,14 @@ static func read_slot(path,profile):
 			return null
 	for owner in data.owners:
 		if owner<0 or owner>=data.org.names.size():
+			return null
+	if not data.projects.has_all(["records","cooldowns","securing","plan"]):
+		return null
+	for site_key in data.projects.records:
+		var r = data.projects.records[site_key]
+		if not r is Dictionary or not r.has_all(["building","team","left"]):
+			return null
+		if int(site_key)<0 or int(site_key)>=data.owners.size() or r.team!=data.owners[int(site_key)] or r.building<0 or r.building>=profile.data.buildings.size():
 			return null
 	if not data.deployment.has_all(["bases","targets","orders"]):
 		return null
@@ -214,6 +224,7 @@ func restore():
 				relocate(npc)
 
 	deployment.restore(data.deployment)
+	projects.restore(data.projects)
 	if live_caps:
 		life.pop.update_capacity()
 	fronts.restore(data.get("fronts",{}))
@@ -525,6 +536,7 @@ func tick(delta,firing):
 	if firing and life.riding==null and cooldown<=0:
 		shoot()
 	fronts.tick(delta)
+	projects.tick(delta)
 	deployment.tick(delta)
 	if fronts.alerted<=0:
 		hp = minf(100,hp+delta*5)
@@ -562,6 +574,13 @@ func status():
 	caption(Vector2(right+width-72,40),"%02d / %d" % [city.owners.count(org.team),city.blocks.size()],Color.WHITE,15)
 	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
 	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
+	var work = projects.active(org.team)
+	if work>=0:
+		var remaining = projects.sites[work].left
+		var at = Vector2(right,85)
+		plate(at,width,34,gold)
+		caption(at+Vector2(10,20),"BUILD   #%d     %s" % [work+1,projects.clock(remaining)],gold,13)
+		draw_rect(Rect2(at+Vector2(10,26),Vector2((width-20)*(1-remaining/projects.BUILD),3)),gold)
 	var hint = ""
 	if not fronts.incidents.is_empty():
 		var incident = fronts.incidents.values()[0]
@@ -610,7 +629,7 @@ func status():
 		for i in 12:
 			var color = gold if velocity*12>life.DRIVER_SPEED*i else Color("364352")
 			draw_rect(Rect2(p+Vector2(14+i*9.6,44),Vector2(7,8)),color)
-	var help = "M Map   P Manpower   H Roster   F1"
+	var help = "M Map   P Troops   I Sites   H List"
 	plate(Vector2(size.x-236,size.y-38),220,26,muted)
 	caption(Vector2(size.x-225,size.y-20),help,Color.WHITE,13)
 

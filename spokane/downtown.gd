@@ -352,6 +352,7 @@ func _physics_process(delta):
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
 	occlusion.update(pos,camera.position,delta)
+	war.projects.visibility()
 	district = war.fronts.territory(pos)
 	radar.update_map()
 	if life.debug:
@@ -415,7 +416,9 @@ func draw_properties(origin,factor):
 		var points = PackedVector2Array()
 		for p in shape:
 			points.append(origin+p*factor)
-		chart.draw_colored_polygon(points,Color("ffda64bd") if hover else Color("09122055"))
+		var use = geo.conversions.get(geo.buildings[id].id,"")
+		var tint = Color("09122055") if use=="" else (Color("ffb840") if use=="Construction" else Color("54e2ba"))
+		chart.draw_colored_polygon(points,Color("ffda64bd") if hover else tint)
 		if hover:
 			selected = id
 	var title = "#%02d   %s" % [block+1,CITY.blocks[block].name]
@@ -426,6 +429,8 @@ func draw_properties(origin,factor):
 		title = "#%02d    /    Building %03d" % [block+1,selected+1]
 		info = "%d m² footprint    /    %d floors" % [roundi(record.area),record.floors]
 		detail = "Est. %d m² total    /    %d housing slots" % [roundi(record.floor_area),record.capacity]
+		if geo.conversions.has(record.id):
+			detail = "%s    /    %d displaced" % [geo.conversions[record.id],record.capacity]
 	var at = Vector2(mouse.x+20 if mouse.x+314<chart.size.x else mouse.x-310,clampf(mouse.y-40,0,maxf(0,chart.size.y-86)))
 	at.x = maxf(0,at.x)
 	chart.draw_rect(Rect2(at,Vector2(290,82)),Color("091420f8"))
