@@ -38,6 +38,9 @@ func run():
 	for step in 4000:
 		if war.target<0:
 			break
+		var enemy = war.nearest(scene.player.position,war.rivals,22)
+		if enemy!=null:
+			scene.aim = (enemy.body.position-scene.player.position).normalized()
 		war.tick(1.0/60,true)
 	print("HP ",war.hp," fallen ",war.fallen," ",scene.life.message)
 	verify(war.fallen.size()>=3 and scene.gang(14)==0 and war.respect==10,"Live victory")
@@ -70,6 +73,9 @@ func run():
 	scene.district = 14
 	war.delay = 0
 	for step in 4000:
+		var enemy = war.nearest(scene.player.position,war.rivals,22)
+		if enemy!=null:
+			scene.aim = (enemy.body.position-scene.player.position).normalized()
 		war.tick(1.0/60,true)
 		if war.target<0:
 			break

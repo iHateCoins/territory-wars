@@ -261,20 +261,42 @@ func chase(npc,pos,delta):
 	body.rotation.y = atan2(-dir.x,-dir.z)
 	body.position = body.position.move_toward(point,delta*9)
 
-func battle(delta,firing):
+func shoot():
+	var origin = city.player.position
+	var direction = city.aim
+	var lift = Vector3.UP*1.3
+	var reach = 22.0
+	var ray = PhysicsRayQueryParameters3D.create(origin+lift,origin+lift+direction*reach,1,[city.player.get_rid()])
+	var wall = city.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not wall.is_empty():
+		reach = origin.distance_to(wall.position-lift)
+	# Pedestrians are visual meshes. Intersect the shot with each hostile's
+	# horizontal hit circle and resolve only the first unobstructed hit.
+	var victim = null
+	var best = INF
+	for npc in rivals:
+		var offset = npc.body.position-origin
+		var along = offset.dot(direction)
+		var side_sq = (offset-direction*along).length_squared()
+		if along<=0 or along>reach or side_sq>0.75*0.75:
+			continue
+		var entry = along-sqrt(maxf(0,0.75*0.75-side_sq))
+		if entry<best and clear_line(origin,npc.body.position):
+			victim = npc
+			best = entry
+	if victim!=null:
+		fire(origin,victim,20,Color("ffdc73"))
+	else:
+		shots.append([origin,origin+direction*reach,Color("ffdc73"),0.12])
+	cooldown = 0.34
+
+func battle(delta):
 	var pos = city.player.position
 	clock -= delta
 	if clock<=0 or (not defense and city.district!=target and city.v(city.CITY.blocks[target].c).distance_to(pos)>130):
 		finish(false)
 		return
 	var on_foot = life.riding==null
-	if firing and on_foot and cooldown<=0:
-		var enemy = nearest(pos,rivals,22)
-		if enemy!=null:
-			var dir = enemy.body.position-pos
-			city.model.rotation.y = atan2(-dir.x,-dir.z)
-			fire(pos,enemy,20,Color("ffdc73"))
-			cooldown = 0.34
 	for ally in squad:
 		ally.timer -= delta
 		if ally.timer<=0 and on_foot:
@@ -330,8 +352,10 @@ func tick(delta,firing):
 			var block = pending
 			pending = -1
 			begin(block,true)
+	if firing and life.riding==null and cooldown<=0:
+		shoot()
 	if target>=0:
-		battle(delta,firing)
+		battle(delta)
 	else:
 		hp = minf(100,hp+delta*5)
 		for npc in squad:
@@ -350,7 +374,7 @@ func _draw():
 		hint = "Counterattack check   #%d    %ds" % [pending+1,ceili(delay)]
 	elif target>=0:
 		hint = ("DEFEND" if defense else "TAKE")+" #%d   %ds   " % [target+1,ceili(clock)]
-		hint += "Space   Fire   •   %d rivals" % rivals.size() if rivals.size() else "Hold on foot   %.1fs" % (4-hold)
+		hint += "LMB   Fire   •   %d rivals" % rivals.size() if rivals.size() else "Hold on foot   %.1fs" % (4-hold)
 	elif border(city.district):
 		hint = "B   Contest this block on foot"
 	elif life.riding==null and squad.size()<2 and available()!=null:

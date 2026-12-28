@@ -15,6 +15,9 @@ var blocks := []
 var zoom := 44.0
 var stride := 0.0
 var district := 16
+var aim := Vector3.FORWARD
+var click_position = null
+var trigger := false
 var owners := []
 var war = preload("war.gd").new()
 var life = preload("living.gd").new()
@@ -157,6 +160,8 @@ func _ready():
 	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
 	for sign_value in [-1,1]:
 		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
+	# A short barrel makes the facing direction readable from overhead.
+	part(Vector3(0.24,1.36,-0.65),Vector3(0.19,0.22,0.94),Color("222b35"))
 	add_child(life)
 	life.populate(self)
 	add_child(camera)
@@ -196,6 +201,7 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
+			release_trigger()
 		if event.keycode == KEY_R and war.target<0 and not chart.visible:
 			war.reset_player()
 		if event.keycode == KEY_G and not chart.visible:
@@ -206,11 +212,34 @@ func _input(event):
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
 			life.request = event.keycode
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		trigger = event.pressed and not chart.visible and life.riding==null
+		if trigger:
+			click_position = event.position
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = maxf(32,zoom-4)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom = minf(90,zoom+4)
+
+func release_trigger():
+	trigger = false
+	click_position = null
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_trigger()
+
+func face_pointer(pixel: Vector2):
+	var origin = camera.project_ray_origin(pixel)
+	var ray = camera.project_ray_normal(pixel)
+	var point = Plane(Vector3.UP,player.position.y+1.3).intersects_ray(origin,ray)
+	if point==null:
+		return
+	var offset = Vector3(point.x-player.position.x,0,point.z-player.position.z)
+	if offset.length_squared()>0.01:
+		aim = offset.normalized()
+		model.rotation.y = atan2(-aim.x,-aim.z)
 
 func gang(i):
 	return owners[i]
@@ -228,7 +257,6 @@ func _physics_process(delta):
 		player.move_and_slide()
 		player.position = player.position.clamp(Vector3(1,0,1),Vector3(1125,0,666))
 		if direction:
-			model.rotation.y = atan2(-direction.x,-direction.z)
 			stride += delta*player.velocity.length()*2.4
 		for j in 2:
 			legs[j].rotation.x = sin(stride)*0.6*(1 if j else -1) if direction else 0
@@ -256,7 +284,13 @@ func _physics_process(delta):
 	if chart.visible:
 		chart.queue_redraw()
 	else:
-		war.tick(delta,Input.is_key_pressed(KEY_SPACE))
+		if life.riding==null:
+			face_pointer(click_position if click_position!=null else get_viewport().get_mouse_position())
+		else:
+			release_trigger()
+		war.tick(delta,trigger or click_position!=null)
+		click_position = null
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS if not chart.visible and life.riding==null else Input.CURSOR_ARROW)
 
 func draw_chart():
 	var scale_factor = min(chart.size.x/1150.0,(chart.size.y-100)/680.0)
@@ -276,5 +310,5 @@ func draw_chart():
 		chart.draw_polyline(points,edge,3)
 		var c = CITY.blocks[i].c
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   B to contest on foot   •   G to recruit   •   Space to fire")
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   B to contest on foot   •   G to recruit   •   Left click to fire")
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)

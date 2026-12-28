@@ -25,7 +25,10 @@ ride with you and fire automatically. M shows gold borders along Foundry.
 From spawn head east along 1st through block 16 to the north side of
 the street in #15. Stand near the sidewalk, then press B to contest it.
 
-Hold Space on foot to fire at the nearest visible rival within 22 m.
+Aim with the mouse independently of WASD. Left-click to shoot or hold
+for repeated fire. Shots travel up to 22 m and hit the first active
+rival in the line of fire. Outside a fight you can practice aiming
+without hurting anyone.
 Walls block shots. Cars do not. Colored bars mark fighters. Dots at
 the screen edge point toward distant participants. Sprint is disabled
 at 30 HP or less. Health recovers between fights. In a car Space brakes.
@@ -50,6 +53,7 @@ godot --headless -s spokane/check.gd
 godot --headless --fixed-fps 600 -s spokane/check_living.gd
 
 godot --headless -s spokane/check_war.gd
+godot --headless -s spokane/check_aim.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
