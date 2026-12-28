@@ -2,27 +2,20 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 
 uniform bool architecture = false;
-uniform vec3 focus;
+uniform sampler2D fade_map : filter_nearest, repeat_disable;
 varying vec3 world_pos;
 varying float horizontal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
 	horizontal = abs(NORMAL.y);
+	// Send only obstructing buildings to the transparent material.
+	if (architecture && texelFetch(fade_map, ivec2(int(round(UV.x)), 0), 0).r > 0.0) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {
-	// Cut only elevated surfaces between the camera and the player.
-	// The physical building still blocks movement and gunfire.
-	if (architecture && world_pos.y > 0.38) {
-		vec3 sight = normalize(CAMERA_POSITION_WORLD - focus);
-		vec3 offset = world_pos - focus;
-		float along = dot(offset,sight);
-		float radius = 3.1 + world_pos.y * 0.12;
-		if (along > 0.0 && length(offset - along*sight) < radius) {
-			discard;
-		}
-	}
 	vec3 n = normalize(NORMAL);
 	if (dot(n,VIEW) < 0.0) {
 		n = -n;

@@ -1,7 +1,15 @@
-Territory Wars | M5.5 • Downtown Spokane
+Territory Wars | M5.6 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M5.5 • Borders and occupation
+M5.6 • Camera visibility
+Only a building between the player and the camera fades. The whole
+structure fades in 0.13 seconds, leaving a light silhouette and a
+street-level edge. Windows and rooftop details disappear with it.
+The building returns to full opacity in 0.22 seconds when the sight
+line clears. Walls still block movement and shots. Camera tilt and
+zoom are unchanged. See occlusion.gd and faded.gdshader for tuning.
+
+Borders and occupation
 Roads are neutral up to the curb, 5.5 m from each block edge. Walking
 on a rival sidewalk or into the interior draws local fire. The individual
 intruders are targeted. Walking alongside them on the road does not
@@ -64,10 +72,9 @@ The player takes damage and returns home on defeat. Six linked body
 parts simulate falls. Temporary bodies and vehicle motion are not saved.
 
 M2.1 visual pass on M5
-Directional sun and cool ambient light, building cutaways, storefronts,
+Directional sun and cool ambient light, building fades, storefronts,
 roof equipment, curbs, lamps, bins and crossing marks are visual details.
-The cutaway reveals the player through nearby architecture. Walls still
-block shots and movement. F3 shows runtime stats. Check the starting
+F3 shows runtime stats. Check the starting
 street, then head east to the first crossing and north along the wall.
 Test all zoom levels, including while driving, and check shadow quality.
 

@@ -11,6 +11,7 @@ var camera := Camera3D.new()
 var model := Node3D.new()
 var legs := []
 var decor = preload("streetscape.gd").new()
+var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
 var batch := SurfaceTool.new()
 var hud := Label.new()
@@ -86,12 +87,14 @@ func buildings():
 	rng.seed = 2147
 	var roofs = [Color("515f69"),Color("827e76"),Color("677677"),Color("59616b"),Color("796e63")]
 	decor.rng.seed = 792
-	for footprint in CITY.buildings:
-		var poly = polygon(footprint)
+	for id in CITY.buildings.size():
+		batch.set_uv(Vector2(id,0))
+		var poly = polygon(CITY.buildings[id])
 		var roof = roofs[decor.rng.randi_range(0,roofs.size()-1)]
 		var indices = Geometry2D.triangulate_polygon(poly)
 		var floors = rng.randi_range(2,6)
 		var up = Vector3.UP*(floors*3.1)
+		occlusion.register(poly,up.y)
 		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][rng.randi_range(0,3)]
 		for j in range(0,indices.size(),3):
 			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,roof)
@@ -104,8 +107,9 @@ func buildings():
 	finish_batch(true)
 	# Windows are decorative and excluded from collision.
 	rng.seed = 2147
-	for footprint in CITY.buildings:
-		var poly = polygon(footprint)
+	for id in CITY.buildings.size():
+		batch.set_uv(Vector2(id,1))
+		var poly = occlusion.footprints[id]
 		var floors = rng.randi_range(2,6)
 		var style = rng.randi_range(0,3)
 		decor.rooftop(self,poly,floors*3.1)
@@ -128,6 +132,7 @@ func buildings():
 					var q = p+axis*1.8
 					quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if (j+k+level)%7==0 else Color("263641"))
 	finish_batch()
+	occlusion.setup(buildings_mat)
 
 func part(pos,size,color):
 	var part_node := MeshInstance3D.new()
@@ -317,7 +322,7 @@ func _physics_process(delta):
 	var pos = player.position
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
-	buildings_mat.set_shader_parameter("focus",pos)
+	occlusion.update(pos,camera.position,delta)
 	district = war.fronts.territory(pos)
 	radar.update_map()
 	if life.debug:
