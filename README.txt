@@ -1,4 +1,4 @@
-Territory Wars | M4 • Downtown Spokane
+Territory Wars | M5 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
 First steps
@@ -8,9 +8,9 @@ A/D steer and Space brakes. Stop and press E to step out.
 
 On foot, WASD walks and Shift runs. E enters a nearby parked vehicle.
 F talks to the nearest person. Teal caps identify Foundry, orange Signal
-and purple Violet Club. NPCs remember a conversation until you quit.
+and purple Violet Club. Member introductions persist between sessions.
 M pauses street motion and toggles the territory map. Yellow marks you.
-Scroll to zoom. F3 shows runtime stats. R returns you to block 17 and
+Scroll to zoom. F3 shows runtime stats. R returns you home and
 restores the car you are currently driving to its original parking space.
 
 Scope
@@ -19,9 +19,9 @@ Scope
 Routes are approximate, with no turn restrictions or traffic lights.
 Pedestrians have no physical collision and can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
-M4 street campaign
-G recruits a nearby Foundry member on foot (up to two). They follow,
-ride with you and fire automatically. M shows gold borders along Foundry.
+Street campaign
+G recruits a nearby friendly member on foot (up to two). They follow,
+ride with you and fire automatically. M shows gold borders along your territory.
 From spawn head east along 1st through block 16 to the north side of
 the street in #15. Stand near the sidewalk, then press B to contest it.
 
@@ -33,7 +33,7 @@ Walls block shots. Cars do not. Colored bars mark fighters. Dots at
 the screen edge point toward distant participants. Sprint is disabled
 at 30 HP or less. Health recovers between fights. In a car Space brakes.
 Clear the defenders and stay on foot inside the block for 4 seconds.
-Each conflict lasts up to 65 seconds. Going down returns you to #17.
+Each conflict lasts up to 65 seconds. Going down returns you home.
 R is disabled during combat. M pauses the simulation.
 
 A victory adds 10 respect. If possible one companion stays as a guard.
@@ -44,9 +44,31 @@ no defense is required.
 
 Autosaves in user://spokane_m4.json record ownership, casualties,
 respect, companions, patrol assignments and pending defenses. Restarting
-returns you to #17. Position, health, vehicles, dialogue and exact battle
-timing are temporary. No leadership succession or independent gangs yet.
+returns you home. Position, health, vehicles and exact battle timing
+are temporary. M4 saves upgrade in place. Back up the old save before
+running M5 if you plan to switch back to M4.
 Rival reinforcements can cross scenery to reach their patrol loop.
+
+Organization and independence
+H pauses play and opens your roster. Esc resumes. Pick a faction from
+the dropdown and a person to inspect their post, rank, friend, trust
+and history. The right column records succession, defections and deaths.
+Player ranks use respect. Soldier at 10, Lieutenant at 20, Captain at 30.
+NPC vacancies go first by rank, then a weighted combination of leadership,
+loyalty, ambition and victories. An ambitious member passed over after a
+boss dies can split off with a block and a friend. Up to three NPC gangs
+can form. These transitions are triggered by campaign events.
+
+F introduces you to a member. G enlists them. Each adds one trust the
+first time. A shared victory also adds one. At two trust they will follow.
+At 20 respect with two followers, finish any pending defense, then stand
+on the Foundry block you want on foot. Press H. Review the two names
+(current crew have priority), enter your name and confirm the split.
+The split autosaves. You become boss of a gold gang and take just that
+one block. Foundry becomes hostile. The first time your new group takes
+another block, one local civilian there joins the roster. This can happen
+once per captured block. The roster, rank changes, loyalties, casualties,
+stories and new factions persist.
 
 Headless checks (Godot 4.8)
 godot --headless -s spokane/check.gd
@@ -54,6 +76,7 @@ godot --headless --fixed-fps 600 -s spokane/check_living.gd
 
 godot --headless -s spokane/check_war.gd
 godot --headless -s spokane/check_aim.gd
+godot --headless -s spokane/check_org.gd
 
 Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 The derived database in spokane/city.gd is provided under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/

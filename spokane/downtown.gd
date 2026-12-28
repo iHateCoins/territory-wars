@@ -2,8 +2,8 @@ extends Node3D
 
 const CITY = preload("city.gd").DATA
 const START = Vector3(351, 0, 380.0)
-const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff")]
-const GANGS = ["Foundry", "Signal", "Violet Club"]
+const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"),Color("e773b5"),Color("6dbaff"),Color("d2ed75")]
+var GANGS = ["Foundry", "Signal", "Violet Club", "", "", "", ""]
 var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var model := Node3D.new()
@@ -19,6 +19,7 @@ var aim := Vector3.FORWARD
 var click_position = null
 var trigger := false
 var owners := []
+var directory = preload("roster.gd").new()
 var war = preload("war.gd").new()
 var life = preload("living.gd").new()
 var prompt := Label.new()
@@ -191,6 +192,8 @@ func _ready():
 	chart.draw.connect(draw_chart)
 	chart.hide()
 	layer.add_child(hud)
+	layer.add_child(directory)
+	directory.setup(self)
 	hud.position = Vector2(14,14)
 	hud.add_theme_font_size_override("font_size",17)
 	hud.add_theme_constant_override("outline_size",7)
@@ -198,7 +201,17 @@ func _ready():
 	print("Loaded ",blocks.size()," blocks and ",CITY.buildings.size()," footprints")
 
 func _input(event):
+	if directory.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode==KEY_ESCAPE or (event.keycode==KEY_H and not directory.name_field.has_focus()):
+				directory.hide()
+				get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_H and not chart.visible:
+			directory.open()
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_M:
 			chart.visible = not chart.visible
 			release_trigger()
@@ -245,6 +258,8 @@ func gang(i):
 	return owners[i]
 
 func _physics_process(delta):
+	if directory.visible:
+		return
 	var x = int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
 	var z = int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
 	if chart.visible:
@@ -280,7 +295,7 @@ func _physics_process(delta):
 	var controls = "W/S  Drive & reverse     A/D  Steer" if life.riding!=null else "WASD  Walk     Shift  Run"
 	if life.riding==null and war.hp<=30:
 		controls = "WASD  Wounded • Walk only"
-	hud.text = "SPOKANE    •    "+location+"\n"+controls+"     M  Territories     Wheel  Zoom     R  Reset     F3  Stats\nMap © OpenStreetMap contributors · ODbL"
+	hud.text = "SPOKANE    •    "+location+"\n"+controls+"     M  Territories     Wheel  Zoom     R  Reset     F3  Stats    H  Roster\nMap © OpenStreetMap contributors · ODbL"
 	if chart.visible:
 		chart.queue_redraw()
 	else:

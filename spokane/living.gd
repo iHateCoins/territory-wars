@@ -52,7 +52,7 @@ func box(st,center,size,color):
 		for idx in [0,1,2,0,2,3]:
 			st.add_vertex(corners[face[idx]])
 
-func appearance(car,paint,member=false):
+func appearance_mesh(car,paint,member=false):
 	var key = str(car,paint,member)
 	if not models.has(key):
 		var st := SurfaceTool.new()
@@ -78,8 +78,11 @@ func appearance(car,paint,member=false):
 		mat.vertex_color_use_as_albedo = true
 		mesh.surface_set_material(0,mat)
 		models[key] = mesh
+	return models[key]
+
+func appearance(car,paint,member=false):
 	var view := MeshInstance3D.new()
-	view.mesh = models[key]
+	view.mesh = appearance_mesh(car,paint,member)
 	return view
 
 func make_car(path,offset,index,parked):
@@ -261,13 +264,15 @@ func tick(delta,x,z):
 			var i = nearest.block
 			var who = nearest.title
 			if nearest.member:
-				who += "  /  "+world.GANGS[world.gang(i)]
+				who += "  /  "+world.GANGS[nearest.team]
 			prompt += "[F] Talk to "+who
 			if request==KEY_F:
 				var line = "Try the next block over." if nearest.met else "You're on block %d." % (i+1)
 				if nearest.member:
-					line = "You again. Still patrolling #%d." % (i+1) if nearest.met else ("Welcome to Foundry turf." if world.gang(i)==0 else "Foundry? You're a long way from home.")
+					line = world.war.org.talk(nearest)
 				nearest.met = true
+				if nearest.member:
+					world.war.save_state()
 				say(who+"   •   "+line)
 	request = 0
 	if riding!=null:

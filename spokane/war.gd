@@ -3,6 +3,7 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://spokane_m4.json"
+var org = preload("organization.gd").new()
 var city
 var life
 var roster := []
@@ -37,7 +38,13 @@ func setup(world):
 			npc.timer = 0.0
 			npc.role = "patrol"
 			roster.append(npc)
+	add_child(org)
+	org.setup(self)
 	restore()
+	for g in city.GANGS.size():
+		org.fill(g)
+	if org.team!=0:
+		reset_player()
 
 func save_state():
 	if save_path.is_empty():
@@ -51,7 +58,7 @@ func save_state():
 			posts[npc.title] = npc.block
 			if npc.role=="crew":
 				companions.append(npc.title)
-		f.store_string(JSON.stringify({"owners":city.owners,"fallen":fallen,"respect":respect,
+		f.store_string(JSON.stringify({"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 			"posts":posts,"crew":companions,"pending":target if defense else pending}))
 		f.flush()
 		save_error = f.get_error()!=OK
@@ -64,6 +71,7 @@ func restore():
 		return
 	for i in city.owners.size():
 		city.owners[i] = int(data.owners[i])
+	org.unpack(data.get("org",{}))
 	respect = int(data.respect)
 	pending = int(data.pending)
 	delay = 40
@@ -80,6 +88,8 @@ func restore():
 				npc.body.position = path.sample_baked(path.get_baked_length()*0.6)
 				patrol(npc,post)
 			if npc.title in data.get("crew",[]):
+				if not data.has("org"):
+					org.recruited(npc)
 				npc.role = "crew"
 				npc.body.position = city.player.position+Vector3(2+squad.size(),0,0)
 				squad.append(npc)
@@ -110,10 +120,10 @@ func relocate(npc):
 		npc.body.hide()
 
 func border(i):
-	if i<0 or city.gang(i)==0:
+	if i<0 or city.gang(i)==org.team:
 		return false
 	for j in city.CITY.blocks[i].adj:
-		if city.gang(j)==0:
+		if city.gang(j)==org.team:
 			return true
 	return false
 
@@ -121,7 +131,7 @@ func available():
 	var friend = null
 	var dist = 6.0
 	for npc in roster:
-		if npc.team==0 and npc.role=="patrol":
+		if npc.team==org.team and npc.role=="patrol":
 			var d = npc.body.position.distance_to(city.player.position)
 			if d<dist:
 				friend = npc
@@ -129,10 +139,11 @@ func available():
 	return friend
 
 func enlist(npc):
-	if npc==null or squad.size()>=2 or npc.role!="patrol" or npc.team!=0:
+	if npc==null or squad.size()>=2 or npc.role!="patrol" or npc.team!=org.team:
 		return
 	npc.role = "crew"
 	squad.append(npc)
+	org.recruited(npc)
 	life.say(npc.title+" joined your crew.")
 	save_state()
 
@@ -168,13 +179,16 @@ func begin(i,defending):
 	var path = life.walkers[i*6+2].path
 	var candidates := []
 	for npc in roster:
-		if npc.role!="patrol" or npc.team==0:
+		if npc.role!="patrol" or npc.team==org.team:
 			continue
 		if not defending and npc.team!=city.gang(i):
 			continue
 		if npc.block==i or npc.block in city.CITY.blocks[i].adj:
 			candidates.append(npc)
-	candidates.sort_custom(func(a,b): return a.block==i and b.block!=i)
+	candidates.sort_custom(func(a,b):
+		if (a.block==i)!=(b.block==i):
+			return a.block==i
+		return a.grudge!="" and b.grudge=="")
 	for npc in candidates.slice(0,3):
 		npc.role = "enemy"
 		npc.timer = 1.0+rivals.size()*0.35
@@ -190,15 +204,17 @@ func finish(won):
 	var i = target
 	var result = "Retreated from #%d" % (i+1)
 	if won:
-		respect += 10
-		city.owners[i] = 0
+		org.won(i)
+		city.owners[i] = org.team
 		result = ("Defended" if defense else "Captured")+" #%d    +10 respect" % (i+1)
 		if not defense:
 			pending = i
 			delay = 40
 			for npc in roster:
-				if npc.role=="patrol" and npc.block==i and npc.team!=0:
+				if npc.role=="patrol" and npc.block==i and npc.team!=org.team:
 					relocate(npc)
+			if org.team!=0:
+				org.local_recruit(i)
 			if not squad.is_empty():
 				var guard = squad.pop_back()
 				patrol(guard,i)
@@ -207,7 +223,7 @@ func finish(won):
 		city.owners[i] = rivals[0].team
 		result = "Lost #%d to " % (i+1)+city.GANGS[city.gang(i)]
 		for npc in roster:
-			if npc.role=="patrol" and npc.block==i and npc.team==0:
+			if npc.role=="patrol" and npc.block==i and npc.team==org.team:
 				relocate(npc)
 	for npc in rivals:
 		patrol(npc,i if city.gang(i)==npc.team else npc.block)
@@ -215,6 +231,7 @@ func finish(won):
 	target = -1
 	defense = false
 	hold = 0
+	org.completed()
 	life.say(result)
 	save_state()
 
@@ -245,6 +262,7 @@ func fire(origin,victim,damage,color):
 		squad.erase(victim)
 		rivals.erase(victim)
 		fallen.append(victim.title)
+		org.death(victim)
 		life.say(victim.title+" fell on block #%d" % (target+1))
 		save_state()
 
@@ -302,7 +320,7 @@ func battle(delta):
 		if ally.timer<=0 and on_foot:
 			var enemy = nearest(ally.body.position,rivals,19)
 			if enemy!=null:
-				fire(ally.body.position,enemy,10,city.COLORS[0])
+				fire(ally.body.position,enemy,10,city.COLORS[org.team])
 				ally.timer = 0.85
 	for npc in rivals:
 		npc.timer -= delta
@@ -316,7 +334,7 @@ func battle(delta):
 			if hp<=0:
 				finish(false)
 				reset_player()
-				life.say("Downed    •    Back at block 17    •    Fallen members stay dead")
+				life.say("Downed    •    Back at home    •    Fallen members stay dead")
 				return
 	if rivals.is_empty():
 		if city.district==target and on_foot:
@@ -328,6 +346,9 @@ func battle(delta):
 
 func reset_player():
 	life.reset()
+	if org.home>=0:
+		var path = life.walkers[org.home*6+2].path
+		city.player.position = path.sample_baked(0)
 	trail.clear()
 	for npc in squad:
 		npc.body.position = city.player.position+Vector3(2+squad.find(npc),0,0)
@@ -368,8 +389,8 @@ func label_at(point,line,color):
 func _draw():
 	if city==null:
 		return
-	var text = "HP %d   •   Crew %d/2   •   Respect %d   •   Foundry %d/28" % [ceili(hp),squad.size(),respect,city.owners.count(0)]
-	var hint = "M   Find a gold border block"
+	var text = "HP %d   •   Crew %d/2   •   Respect %d   •   %s %d/28" % [ceili(hp),squad.size(),respect,city.GANGS[org.team].left(10),city.owners.count(org.team)]
+	var hint = "H   Organization     •     M   Map"
 	if pending>=0:
 		hint = "Counterattack check   #%d    %ds" % [pending+1,ceili(delay)]
 	elif target>=0:
@@ -381,8 +402,8 @@ func _draw():
 		hint = "G   Recruit "+available().title
 	if save_error:
 		hint = "Save failed — check user data folder"
-	var panel = Vector2(size.x-414,12)
-	draw_rect(Rect2(panel,Vector2(402,62)),Color("111a25ec"))
+	var panel = Vector2(size.x-430,12)
+	draw_rect(Rect2(panel,Vector2(420,62)),Color("111a25ec"))
 	label_at(panel+Vector2(12,23),text,Color.WHITE)
 	label_at(panel+Vector2(12,48),hint,Color("ffdc73"))
 	var cam = city.camera
