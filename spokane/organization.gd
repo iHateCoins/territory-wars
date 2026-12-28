@@ -196,6 +196,7 @@ func transfer(npc,g,i):
 	record(npc.title+" joined "+city.GANGS[g]+".",npc)
 
 func clear_post(i,old):
+	war.deployment.changed(i)
 	for npc in war.roster:
 		if npc.role in ["patrol","training"] and npc.block==i and npc.team==old:
 			war.relocate(npc)
@@ -224,7 +225,7 @@ func found(label,i):
 		war.squad.append(npc)
 	clear_post(i,0)
 	fill(team)
-	war.life.pop.balance()
+	war.deployment.bases[i] = "HQ"
 	apply_colors()
 	record("You founded "+label+" on #%d." % (i+1))
 	war.save_state()
@@ -256,7 +257,7 @@ func split():
 				transfer(ally,g,i)
 				break
 		clear_post(i,old)
-		war.life.pop.balance()
+		war.deployment.bases[i] = "HQ"
 		fill(g)
 		record(npc.title+" broke away from "+city.GANGS[old]+" with #%d." % (i+1),npc)
 		return

@@ -105,7 +105,7 @@ func replace_member(old,g,block,delay=TRAINING):
 	old.body = dead_view
 	old.role = "dead" if old.hp<=0 else "retired"
 	archive.push_front({"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
-		"block":old.block,"friend":old.friend,"loyalty":old.loyalty,"leadership":old.leadership,"ambition":old.ambition,
+		"block":old.block,"home_id":old.home_id,"friend":old.friend,"loyalty":old.loyalty,"leadership":old.leadership,"ambition":old.ambition,
 		"grudge":old.grudge,"wins":old.wins,"trust":old.trust})
 	n.title = title
 	n.team = g
@@ -131,6 +131,10 @@ func replace_member(old,g,block,delay=TRAINING):
 	n.friend = war.city.GANGS[g]
 	n.history = ["Recruited from block #%d." % (block+1)]
 	n.role = "training" if delay>0 else "patrol"
+	n.home_id = block
+	n.safe_in = 0.0
+	n.route = []
+	n.chain = []
 	n.block = block
 	n.path = life.paths[block]
 	n.offset = n.path.get_baked_length()*fposmod(next_id*0.618034,1.0)
@@ -227,42 +231,3 @@ func unpack(data):
 			if n.member:
 				n.role = "training"
 			n.body.hide()
-
-# Preserve named survivors where their faction has openings. Surplus patrols
-# stand down when territory is lost. Incoming recruits start at the bottom.
-func balance():
-	var open = quotas.duplicate()
-	var surplus = []
-	var ordered = []
-	for n in war.roster:
-		if n.role in ["crew","assault","defend"]:
-			ordered.push_front(n)
-		else:
-			ordered.append(n)
-	for n in ordered:
-		if open[n.block]>0 and war.city.gang(n.block)==n.team and war.org.active(n):
-			open[n.block] -= 1
-		else:
-			surplus.append(n)
-	for n in surplus.duplicate():
-		if not war.org.active(n):
-			continue
-		for i in open.size():
-			if open[i]>0 and war.city.gang(i)==n.team:
-				if n.role=="patrol" or n.role=="training":
-					war.patrol(n,i)
-				else:
-					n.block = i
-				open[i] -= 1
-				surplus.erase(n)
-				break
-	for i in open.size():
-		for j in open[i]:
-			if surplus.is_empty():
-				break
-			var n = surplus.pop_back()
-			if n.role in ["crew","assault","defend"]:
-				continue
-			pending.erase(n)
-			replace_member(n,war.city.gang(i),i)
-

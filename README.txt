@@ -1,5 +1,28 @@
-Territory Wars | M5.9 • Downtown Spokane
+Territory Wars | M6.4 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
+
+M6.0–6.4 • Orders and garrisons
+Start a new campaign. Press P for manpower, or open M and press Tab.
+Click a friendly block. + draws one eligible patrol from within two friendly
+steps. − sends one to a neighbor, preferring home when possible. Shift-click
+for up to five. The map pauses movement. Close with P or M to watch orders.
+Maintain strength requests replacements for that post. These controls are
+available at every rank for playtesting. H shows home, post and location.
+
+Assigned counts include reserved transfers and deployed combatants. Personal
+crew and trainees do not count toward garrisons. Present counts standing
+friendlies physically on the block. A team cannot borrow someone already
+marching, fighting, down, on a contested post or in your personal crew.
+The pool is an estimate before route validation. Green dots mark donors.
+
+Minimums are 8 at a starting HQ, 6 at a clubhouse or construction site
+and 1 elsewhere. All gangs attempt to fill mandatory shortages before
+optional targets. HQ orders take priority. Local defenders can still fight.
+HQ markers currently establish garrison minimums. HQ succession, elimination,
+clubhouse construction and influence-based recruitment belong to M7.
+
+Development save format 7 includes positions, origins, assignments,
+in-flight routes and strength targets. Start fresh after M5.9.
 
 M5.9 • Campaign menu and map foundations
 F5 opens the title. Use the mouse or arrows and Enter. New game starts
@@ -103,8 +126,8 @@ local totals. M displays gang slots / residents on each block.
 
 A death opens a vacancy. Promotions work down the ladder and a civilian
 joins as a Recruit. A newcomer replaces that civilian. Recruits train
-for 38 seconds before taking to the street. A territory change shifts
-the local gang slots to the new owner. Tune these values in population.gd.
+for 38 seconds before taking to the street. Captures leave survivors intact. The owner of
+the deceased member's original block recruits into the vacancy. Tune these values in population.gd.
 
 Motion and street HUD
 F1 toggles the controls guide. The lower-left north-up minimap zooms
@@ -178,7 +201,7 @@ Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 Earn 10 respect for a successful capture or defense you participated in.
 Autosaves retain roster changes, casualties, territory, and active fronts.
 Checkpoints restore player position, health, zoom and the occupied car
-at rest. Patrols and traffic are rebuilt. Projectiles and temporary physics
+at rest. Patrol routes and traffic are rebuilt. Projectiles and temporary physics
 are cleared. A hold resets when no attackers remain on site.
 Combatants pursue through open lots and route around buildings using A*.
 
@@ -202,6 +225,8 @@ one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualt
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
+godot --headless --fixed-fps 60 -s spokane/check_deployment.gd
+godot --headless --fixed-fps 60 -s spokane/check_campaign.gd
 godot --headless --fixed-fps 60 -s spokane/check_menu.gd
 godot --headless --fixed-fps 60 -s spokane/check_geography.gd
 godot --headless --fixed-fps 60 -s spokane/check_drill.gd

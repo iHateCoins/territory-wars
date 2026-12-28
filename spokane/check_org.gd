@@ -78,7 +78,7 @@ func run():
 			n.body.position = Vector3(521,0,350)
 			n.route = []
 	war.fronts.update_front(war.fronts.battles[15],30.0)
-	verify(scene.gang(15)==3 and org.members(3).size()==scene.life.pop.quotas[16]+scene.life.pop.quotas[15],"New recruit from captured block")
+	verify(scene.gang(15)==3 and org.members(3).size()==2,"Capture preserves the two founding members without free recruits")
 	war.fronts.alerted = 0
 	war.save_state()
 	scene.free()
@@ -86,7 +86,7 @@ func run():
 	await physics_frame
 	war = scene.war
 	org = war.org
-	verify(org.team==3 and scene.GANGS[3]=="Brass" and war.squad.size()==1 and scene.gang(16)==3 and org.members(3).size()==scene.life.pop.quotas[16]+scene.life.pop.quotas[15],"Independent save")
+	verify(org.team==3 and scene.GANGS[3]=="Brass" and war.squad.size()==1 and scene.gang(16)==3 and org.members(3).size()==2,"Independent save")
 	verify(org.members(1)[0].rank==4 and boss.title in war.fallen,"Succession persisted")
 	var rebel = org.members(2)[4]
 	rebel.ambition = 99

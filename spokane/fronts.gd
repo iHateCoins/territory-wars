@@ -115,7 +115,7 @@ func eligible(g):
 			return false
 	return ready>=MIN_STRENGTH
 
-func nearby(team,source,goal):
+func nearby(team,source,goal,defending=false):
 	var list = []
 	for n in war.roster:
 		if n.team!=team or n.role!="patrol" or not standing(n) or city.gang(n.block)!=team:
@@ -125,7 +125,21 @@ func nearby(team,source,goal):
 		if n.block==source or n.body.position.distance_to(goal)<SUPPORT_RADIUS:
 			list.append(n)
 	list.sort_custom(func(a,b): return a.body.position.distance_squared_to(goal)<b.body.position.distance_squared_to(goal))
-	return list
+	# Only defenders fighting on their own block may use the last garrison.
+	var counts = {}
+	for n in list:
+		if n.block==source and defending:
+			continue
+		if not battles.has(n.block) and inside(n.body.position,n.block):
+			counts[n.block] = counts.get(n.block,0)+1
+	var eligible_units = []
+	for n in list:
+		if n.block==source and defending:
+			eligible_units.append(n)
+		elif counts.get(n.block,0)>war.deployment.minimum(n.block) and inside(n.body.position,n.block):
+			eligible_units.append(n)
+			counts[n.block] -= 1
+	return eligible_units
 
 func plan():
 	var best = -INF
@@ -143,7 +157,7 @@ func plan():
 				continue
 			var mid = links[Vector2i(i,j)]
 			var push = nearby(g,i,mid)
-			var guards = nearby(d,j,mid)
+			var guards = nearby(d,j,mid,true)
 			if push.size()<2 or push.size()+1<guards.size():
 				continue
 			var value = stability(g)-stability(d)*0.3+9*(mini(4,push.size())-mini(4,guards.size()))
@@ -209,7 +223,7 @@ func reinforce(f):
 		var side = f.source if team==f.attack else f.block
 		if side<0:
 			continue
-		var choices = nearby(team,side,f.gate)
+		var choices = nearby(team,side,f.gate,team==f.owner)
 		# Reserve up to two places for neighboring defenders.
 		if team==f.owner and reserve>0:
 			var backup = choices.filter(func(n): return n.block!=side).slice(0,mini(2,reserve))
@@ -285,7 +299,7 @@ func provoke(victim):
 	var units = incident.units
 	units = units.filter(func(n): return n.role=="respond")
 	incident.units = units
-	var choices = nearby(team,i,victim.body.position)
+	var choices = nearby(team,i,victim.body.position,true)
 	if victim.role=="patrol":
 		choices.erase(victim)
 		choices.push_front(victim)
@@ -384,8 +398,6 @@ func resolve(f,taken):
 		if taken and not war.squad.is_empty():
 			war.patrol(war.squad.pop_back(),i)
 	war.org.record(result)
-	if taken:
-		war.life.pop.balance()
 	war.org.completed()
 	if war.org.team in [winner,loser]:
 		war.life.say(result)
@@ -612,6 +624,7 @@ func engage(units,involved,personal=false):
 			continue
 		var dir = aim-origin
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
+		n.safe_in = 4.0
 		n.timer = 0.95 if n.role=="crew" else 1.3
 		n.wait = 0.6
 		war.launch(origin,dir,12,city.COLORS[n.team],n.team)
@@ -638,6 +651,8 @@ func tick(delta):
 		losses[g] = maxf(0,losses[g]-delta*0.2)
 	for npc in war.roster:
 		npc.timer -= delta
+		if npc.get("safe_in",0.0)>0:
+			npc.safe_in -= delta
 	update_incidents(delta)
 	player_push()
 	scan_in -= delta
@@ -701,3 +716,4 @@ func restore(data):
 						n.route.clear()
 		battles[i] = f
 	select_focus()
+

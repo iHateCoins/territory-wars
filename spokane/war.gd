@@ -3,7 +3,7 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://territory_auto.json"
-const FORMAT = 6
+const FORMAT = 7
 const Geography = preload("geography.gd")
 var initial = null
 var fresh = false
@@ -19,6 +19,7 @@ var shots := []
 var flashes := []
 var hp := 100.0
 var cooldown := 0.0
+var deployment = preload("deployment.gd").new()
 var fronts = preload("fronts.gd").new()
 var respect := 0
 var recruit := false
@@ -45,6 +46,7 @@ func setup(world):
 	org.setup(self)
 	add_child(fronts)
 	fronts.setup(self)
+	deployment.setup(self)
 	if not fresh:
 		restore()
 	for g in city.GANGS.size():
@@ -67,16 +69,19 @@ func _exit_tree():
 
 func snapshot():
 	var posts = {}
+	var locations = {}
 	var companions = []
 	for npc in roster:
 		posts[npc.title] = npc.block
+		var p = npc.body.position
+		locations[npc.title] = [npc.home_id,p.x,p.z,npc.hp,npc.role=="retired",npc.get("safe_in",0.0)]
 		if npc.role=="crew":
 			companions.append(npc.title)
 	var pos = city.player.position
 	var car = life.cars.find(life.riding)
 	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
 	return {"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
-		"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
+		"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
 		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
 
@@ -117,7 +122,7 @@ static func read_slot(path,profile):
 	var key = data.get("map")
 	if not key is Array or key.size()!=3 or key[0]!=profile.id or key[1]!=profile.version or key[2]!=profile.seed:
 		return null
-	for field in ["org","fronts","posts","population","properties"]:
+	for field in ["org","fronts","posts","population","properties","deployment","locations"]:
 		if not data.get(field) is Dictionary:
 			return null
 	for field in ["owners","crew","fallen","player"]:
@@ -141,6 +146,12 @@ static func read_slot(path,profile):
 			return null
 	for owner in data.owners:
 		if owner<0 or owner>=data.org.names.size():
+			return null
+	if not data.deployment.has_all(["bases","targets","orders"]):
+		return null
+	for title in data.posts:
+		var row = data.locations.get(title)
+		if not row is Array or row.size()!=6 or row[0]<0 or row[0]>=data.owners.size():
 			return null
 	for post in data.posts.values():
 		if post<0 or post>=data.owners.size():
@@ -172,6 +183,15 @@ func restore():
 	org.unpack(data.get("org",{}))
 	fallen = data.fallen
 	for npc in roster:
+		var loc = data.locations[npc.title]
+		npc.home_id = int(loc[0])
+		npc.body.position = Vector3(loc[1],0,loc[2])
+		npc.hp = loc[3]
+		npc.safe_in = loc[5]
+		if loc[4]:
+			npc.role = "retired"
+			npc.body.hide()
+			continue
 		if npc.title in fallen:
 			npc.role = "dead"
 			npc.hp = 0
@@ -179,10 +199,7 @@ func restore():
 			life.pop.replace_member(npc,city.gang(npc.block),npc.block)
 		else:
 			var post = int(data.get("posts",{}).get(npc.title,npc.block))
-			if post!=npc.block:
-				var path = life.paths[post]
-				npc.body.position = path.sample_baked(path.get_baked_length()*0.6)
-				patrol(npc,post)
+			patrol(npc,post)
 			if npc.title in data.get("crew",[]):
 				npc.role = "crew"
 				npc.body.position = city.player.position+Vector3(2+squad.size(),0,0)
@@ -190,6 +207,7 @@ func restore():
 			elif city.gang(npc.block)!=npc.team:
 				relocate(npc)
 
+	deployment.restore(data.deployment)
 	fronts.restore(data.get("fronts",{}))
 
 func patrol(npc,i):
@@ -227,6 +245,17 @@ func border(i):
 			return true
 	return false
 
+func can_enlist(npc):
+	if npc==null or npc.role!="patrol" or npc.team!=org.team or not fronts.standing(npc):
+		return false
+	var guards = 0
+	for other in roster:
+		if other.block==npc.block and other.team==npc.team and other.role=="patrol" and fronts.standing(other) and fronts.inside(other.body.position,npc.block):
+			guards += 1
+			if guards>deployment.minimum(npc.block):
+				return true
+	return false
+
 func available():
 	var friend = null
 	var dist = 6.0
@@ -236,10 +265,10 @@ func available():
 			if d<dist:
 				friend = npc
 				dist = d
-	return friend
+	return friend if can_enlist(friend) else null
 
 func enlist(npc):
-	if npc==null or squad.size()>=2 or npc.role!="patrol" or npc.team!=org.team:
+	if squad.size()>=2 or not can_enlist(npc):
 		return
 	npc.role = "crew"
 	squad.append(npc)
@@ -349,6 +378,7 @@ func damage(victim,power,impulse):
 		return
 	if victim.role=="dead":
 		return
+	victim.safe_in = 4.0
 	victim.hp -= power
 	if victim.hp<=0:
 		victim.role = "dead"
@@ -365,9 +395,9 @@ func damage(victim,power,impulse):
 				break
 		var nearby = victim.body.position.distance_to(city.player.position)<45
 		org.death(victim,block)
-		var base = victim.block if city.gang(victim.block)==victim.team else city.owners.find(victim.team)
-		if base>=0:
-			life.pop.replace_member(victim,victim.team,base)
+		# A casualty opens a slot at the recruitment origin, never the duty post.
+		var base = victim.home_id
+		life.pop.replace_member(victim,city.gang(base),base)
 		if victim.team==org.team or nearby:
 			life.say(victim.title+" fell on block #%d" % (block+1))
 		dirty = true
@@ -484,6 +514,7 @@ func tick(delta,firing):
 	if firing and life.riding==null and cooldown<=0:
 		shoot()
 	fronts.tick(delta)
+	deployment.tick(delta)
 	if fronts.alerted<=0:
 		hp = minf(100,hp+delta*5)
 		for npc in squad:
@@ -568,7 +599,7 @@ func status():
 		for i in 12:
 			var color = gold if velocity*12>life.DRIVER_SPEED*i else Color("364352")
 			draw_rect(Rect2(p+Vector2(14+i*9.6,44),Vector2(7,8)),color)
-	var help = "M  Map    H  Roster    F1  Controls"
+	var help = "M Map   P Manpower   H Roster   F1"
 	plate(Vector2(size.x-236,size.y-38),220,26,muted)
 	caption(Vector2(size.x-225,size.y-20),help,Color.WHITE,13)
 

@@ -20,6 +20,7 @@ var batch := SurfaceTool.new()
 var ranks = preload("rank_stars.gd").new()
 var hud := Label.new()
 var radar = preload("radar.gd").new()
+var manpower = preload("manpower.gd").new()
 var chart := Control.new()
 var blocks := []
 var zoom := 44.0
@@ -221,13 +222,14 @@ func _ready():
 	layer.add_child(chart)
 	chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	chart.draw.connect(draw_chart)
+	manpower.setup(self)
 	chart.hide()
 	layer.add_child(hud)
 	layer.add_child(directory)
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     P   Manpower     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -254,9 +256,19 @@ func _input(event):
 			directory.open()
 			get_viewport().set_input_as_handled()
 			return
+		if event.keycode==KEY_P or (chart.visible and event.keycode==KEY_TAB):
+			if chart.visible and manpower.active:
+				manpower.active = false
+				chart.visible = event.keycode==KEY_TAB
+			else:
+				manpower.open()
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_M:
+			manpower.active = false
 			chart.visible = not chart.visible
 			release_trigger()
+			return
 		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
 		if event.keycode == KEY_G and not chart.visible:
@@ -269,6 +281,11 @@ func _input(event):
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
 			life.request = event.keycode
+	if chart.visible and event is InputEventMouseButton:
+		if manpower.active and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			manpower.click(event.position,event.shift_pressed)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		trigger = event.pressed and not chart.visible and life.riding==null and impact.stunned<=0
 		if trigger:
@@ -349,6 +366,9 @@ func _physics_process(delta):
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS if not chart.visible and life.riding==null else Input.CURSOR_ARROW)
 
 func draw_chart():
+	if manpower.active:
+		manpower.paint()
+		return
 	var scale_factor = maxf(0.01,minf((chart.size.x-24)/geo.size.x,(chart.size.y-130)/geo.size.y))
 	var origin = (chart.size-geo.size*scale_factor)*0.5+Vector2(0,45)
 	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("101822ee"))
@@ -374,7 +394,7 @@ func draw_chart():
 		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
 		if scale_factor>0.65:
 			chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-20,18),"%d / %d" % [life.pop.quotas[i],life.pop.totals[i]],HORIZONTAL_ALIGNMENT_CENTER,40,10)
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Gold: attackable   •   Red: conflict   •   Yellow dot: you   •   Hold and clear on foot   •   G to recruit   •   Gang / population")
+	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Tab   Manpower    •    Gold   Attackable    •    Red   Conflict    •    Yellow dot   You    •    Gang / population")
 	draw_properties(origin,scale_factor)
 	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)
 

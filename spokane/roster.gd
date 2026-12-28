@@ -169,7 +169,8 @@ func show_member(index):
 			profile.text += "Home block #%d\n\nYour captain and lieutenant are chosen from your followers." % (org.home+1)
 		return
 	var npc = shown[index]
-	profile.text = "%s   /   %s\n%s   •   Post #%d\n\nLeadership    %d\nAmbition    %d\nGang loyalty    %d\nTrust in you    %d/3\nWins together    %d\n\nFriend    %s\n" % [npc.title,org.RANK[npc.rank],npc.role.capitalize(),npc.block+1,npc.leadership,npc.ambition,npc.loyalty,npc.trust,npc.wins,npc.friend]
+	profile.text = "%s   /   %s\n%s   •   Home #%d\nAssigned #%d   •   Now %s\n\nLeadership    %d\nAmbition    %d\nGang loyalty    %d\nTrust in you    %d/3\nWins together    %d\n\nFriend    %s\n" % [npc.title,org.RANK[npc.rank],npc.role.capitalize(),npc.home_id+1,npc.block+1,city.war.deployment.location_name(npc),npc.leadership,npc.ambition,npc.loyalty,npc.trust,npc.wins,npc.friend]
 	if npc.grudge!="":
 		profile.text += "Remembers losing "+npc.grudge+"\n"
 	profile.text += "\n"+"\n\n".join(npc.history)
+
