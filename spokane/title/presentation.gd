@@ -2,6 +2,7 @@ extends Control
 
 # The art is composed in plate pixels. Draw UI in viewport coordinates.
 const SKYLINE = preload("city.webp")
+const TAGLINE = preload("tagline.png")
 const MARK = preload("lettering.webp")
 const LOGO = preload("novapic.webp")
 const GOLD = Color("ffda8b")
@@ -105,13 +106,12 @@ func _draw():
 	var x = (size.x+menu_edge)*0.5 if menu_open else size.x*0.5
 	var room = size.x-menu_edge if menu_open else size.x
 	if room > 240*unit:
-		var y = size.y*0.96
-		var span = centered("Brought to you by Novapic™",x,y,roundi(15*unit),GOLD)/2+12*unit
-		var length_px = minf(102*unit,room/2-span-6)
-		if length_px > 0:
-			for sign_x in [-1,1]:
-				var start = Vector2(x+sign_x*span,y-5*unit)
-				draw_line(start,start+Vector2(sign_x*length_px,0),GOLD,1.5*unit)
+		# Sample only the center band of the transparent sponsor artwork.
+		var source = Rect2(0,288,TAGLINE.get_width(),144)
+		var extent = source.size * (minf(room*0.92,460*unit)/source.size.x)
+		var target = Rect2(Vector2(x,size.y*0.956)-extent/2,extent)
+		draw_texture_rect_region(TAGLINE,Rect2(target.position+Vector2(0,2),extent),source,Color(0,0,0,0.85))
+		draw_texture_rect_region(TAGLINE,target,source)
 	var fade = 1-smoothstep(INTRO_END,INTRO_END+0.55,elapsed)
 	if fade>0:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,fade))
