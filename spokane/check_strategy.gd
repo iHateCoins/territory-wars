@@ -31,12 +31,39 @@ func capture(i,winner):
 	w.fronts.battles[i] = fight
 	w.fronts.resolve(fight,true)
 
+func check_edges():
+	var live = w.influence.coverage(0)
+	var gold = []
+	for i in city.blocks.size():
+		if ui.border_color(i,live,live)==ui.GOLD:
+			gold.append(i+1)
+	verify(gold==[4,15,24],"Gold matches reachable Spokane blocks")
+	w.fronts.start(15,14,true)
+	ui.select(14)
+	var preview = w.influence.forecast(0,15)
+	verify(ui.border_color(14,live,preview)==ui.ALERT and ui.border_color(3,live,live)==ui.GOLD and ui.border_color(23,live,live)==ui.GOLD,"Selected battle stays red between gold neighbors")
+	for scale in [1.0,2.4,9.0]:
+		ui.zoom_at(ui.VIEW.get_center(),scale)
+		var inset = true
+		for i in [3,14,23]:
+			var shape = ui.polygon(city.blocks[i])
+			var rings = ui.status_rings(shape)
+			inset = inset and rings.size()==1
+			for point in rings[0]:
+				inset = inset and Geometry2D.is_point_in_polygon(point,shape)
+		verify(inset,"Status lines stay inside each block at zoom "+str(scale))
+		await process_frame
+	w.fronts.resolve(w.fronts.battles[14],false)
+	ui.reset()
+	ui.select(city.district)
+
 func run():
 	await launch(true)
 	var sites = w.projects
 	verify(sites.sites.size()==3 and sites.markers.size()==3,"Three physical HQs")
 	ui.open()
 	await process_frame
+	await check_edges()
 	var at = ui.origin+ui.center(17)*ui.factor
 	var point = (at-ui.origin)/ui.factor
 	ui.zoom_at(at,3.0)

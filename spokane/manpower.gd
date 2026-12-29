@@ -319,13 +319,7 @@ func draw_district(i,live,field):
 		var color = GOLD if picked else tint if id==site else GREEN if preview==i else Color("96abba")
 		chart.draw_colored_polygon(b,color.darkened(0.15 if picked or id==site else 0.55))
 		outline(b,color,2 if picked or id==site else 0.7)
-	var fight = city.war.fronts.battles.get(i)
-	var edge = ALERT if fight else GREEN if gain else Color("c99b43") if city.war.border(i) else INK
-	outline(points,edge,3 if gain or fight else 1.6)
 	var at = origin+center(i)*factor
-	if fight:
-		chart.draw_rect(Rect2(at-Vector2(24,23),Vector2(48,5)),INK)
-		chart.draw_rect(Rect2(at-Vector2(24,23),Vector2(48*fight.held/city.war.fronts.hold_time,5)),city.COLORS[fight.attack])
 	if rows.is_empty():
 		return
 	var r = rows[i]
@@ -362,6 +356,38 @@ func draw_district(i,live,field):
 		if tag.rect.intersects(rect):
 			return
 	tags.append({"rect":rect,"lines":lines,"font":font,"donor":donors.has(i),"tint":ALERT if shortfall else GREEN if gain else Color.WHITE})
+
+# Draw after all fills. Shared edges get independent status lines on
+# either side of the street, with room for the white selection outline.
+func border_color(i,live,field):
+	if city.war.fronts.battles.has(i):
+		return ALERT
+	if field[i].percent>live[i].percent:
+		return GREEN
+	return GOLD if city.war.border(i) else INK
+
+func status_rings(points):
+	var rings = Geometry2D.offset_polygon(points,-3.5,Geometry2D.JOIN_MITER)
+	if rings.is_empty():
+		rings.append(points)
+	return rings
+
+func draw_borders(live,field):
+	for shape in city.blocks:
+		outline(polygon(shape),INK,1.6)
+	if selected>=0:
+		outline(polygon(city.blocks[selected]),Color.WHITE,2.2)
+	for i in city.blocks.size():
+		var color = border_color(i,live,field)
+		if color==INK:
+			continue
+		for ring in status_rings(polygon(city.blocks[i])):
+			outline(ring,color,2.6)
+		var fight = city.war.fronts.battles.get(i)
+		if fight:
+			var at = origin+center(i)*factor
+			chart.draw_rect(Rect2(at-Vector2(24,23),Vector2(48,5)),INK)
+			chart.draw_rect(Rect2(at-Vector2(24,23),Vector2(48*fight.held/city.war.fronts.hold_time,5)),city.COLORS[fight.attack])
 
 func draw_tags():
 	for tag in tags:
@@ -459,8 +485,7 @@ func paint():
 	tags.clear()
 	for i in city.blocks.size():
 		draw_district(i,live,field)
-	if selected>=0:
-		outline(polygon(city.blocks[selected]),Color.WHITE,2.6)
+	draw_borders(live,field)
 	draw_tags()
 	for i in d.bases:
 		draw_base(i)
