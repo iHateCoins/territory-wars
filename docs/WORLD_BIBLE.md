@@ -274,6 +274,24 @@ Assign two or three compatible traits per character. Traits influence decisions 
 
 Track employment, promotions and kills for living characters. When a player character dies, retain that character’s record independently of the new Runner. Keep every previous player character’s record. Discard the personal records of other NPCs when they die, regardless of rank.
 
+## Civilian society
+
+### Work and possessions
+
+Each civilian receives a randomly assigned occupation that determines their income. Periodic pay goes into an individual wallet. Tokens are the only personal possessions civilians own.
+
+### Novapic Statute 6.7, subsection B
+
+Syndicate recruitment is compulsory. Each time a Syndicate recruits, every eligible civilian in the recruitment pool has an equal chance of selection. The selected civilian must join as a Runner. Wealth, occupation, personality and reputation have no bearing on the draw.
+
+The Mobilizers bonus affects how often a Syndicate recruits. Each draw remains equally weighted. The same rule applies when recruiting a new Runner for the player after death.
+
+### Violence and population
+
+Personality influences whether a civilian flees, takes cover or fights back. Armed self-defense is possible. How civilians gain access to a weapon without owning one remains open.
+
+Maintain a fixed population by replacing people who die. Replacement characters receive their own identities and occupations.
+
 ## Developer knowledge — spoilers
 
 Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
