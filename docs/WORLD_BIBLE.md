@@ -74,6 +74,28 @@ For example, a new boss might gamble more of the treasury on expansion than the 
 
 The player begins as a recruit. Each gang starts small on one block with separate buildings for its headquarters and factory. Its chain of command runs from recruit through soldier, lieutenant and captain to boss. It has to build its customer base and earn the Tokens to expand.
 
+### Names, colors and emblems
+
+Choose a gang's name, primary color, secondary color and emblem independently of both archetypes. Every gang draws from the same identity pools. For example, the Chrome Jackals could be Dealers in one city and Enforcers in another.
+
+Combine words from shared naming pools. Where OpenStreetMap provides street or neighborhood names, use them as optional local references. The patterns below illustrate the approved direction. The vocabulary can change as we refine the generator.
+
+| Naming pattern | Example |
+| --- | --- |
+| Neighborhood or street + group name | Hillyard Reapers, Division Street Outlaws |
+| Industrial or technological term + animal or religious imagery | Chrome Jackals, Neon Saints |
+| Material or postwar imagery + criminal or military organization | The Carbon Syndicate, Ash Legion |
+
+### Archetype assignment
+
+Each gang has two distinct permanent archetypes. Apply the primary archetype's bonus and penalty at full strength and the secondary archetype's bonus and penalty at half strength. Five archetypes give 20 ordered pairs. Reversing the pair changes which effects receive full strength.
+
+For example, using the provisional values below, Industrialists with Runners as their secondary get +20% factory production, −10% sales revenue, +7.5% movement speed and −5% maximum health.
+
+### Player-founded gangs
+
+The player starts as a recruit and can later found a gang. The founder chooses the name, primary and secondary colors, emblem, both archetypes, founding headquarters and organizational policies. Player and NPC founders face the same costs, eligibility rules and mechanical restrictions.
+
 ### Initial archetype pool
 
 These five designs use mechanics present in the Ground Up simulation. The percentages are starting points for balancing. The modifiers themselves have yet to be implemented.
@@ -101,12 +123,9 @@ Keep these out of generation until both sides of the tradeoff work. Cybernetic a
 
 ### Decisions still open
 
-- Does each gang draw one archetype, combine compatible archetypes or draw traits from a point budget?
-- Which name fragments, symbols and colors can each archetype draw from?
-- Which stats receive bonuses and penalties, and how large should the effects be?
-- Which decisions can a boss's personality influence?
-
-Names and numbers from brainstorming remain proposals until approved.
+- Refine the shared naming pools, palette and emblem set.
+- Decide how overlapping modifiers combine and balance the provisional percentages.
+- Define the available organizational policies and which decisions a boss's personality can influence.
 
 ## Developer knowledge — spoilers
 
