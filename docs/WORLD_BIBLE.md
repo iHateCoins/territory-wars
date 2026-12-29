@@ -198,6 +198,40 @@ These rules apply to the player and NPCs. Implementation is planned for a later 
 
 The types of complications, their effects and how quickly risk increases remain open.
 
+## Equipment and possessions
+
+### Equipment slots
+
+The 13 equipment slots define the long-term design. The examples illustrate what fits each slot. The Legacy Pistol remains the only weapon in the initial roster.
+
+| Slot | Examples |
+| --- | --- |
+| Head | Hats, helmets |
+| Face | Masks, glasses |
+| Torso | Shirts, jackets |
+| Armor | Ballistic vests |
+| Legs | Pants |
+| Feet | Shoes, boots |
+| Hands | Gloves |
+| Wrist | Watches |
+| Neck | Chains, necklaces |
+| Back | Backpacks |
+| Primary weapon | Rifles, shotguns |
+| Secondary weapon | Pistols |
+| Melee weapon | Knives, bats |
+
+Equipment provides benefits where its function warrants them. A ballistic vest offers protection and a backpack can increase carrying capacity. Expensive apparel confers no automatic status bonus. Equipment has no durability or wear mechanic.
+
+### Personal inventory and consumables
+
+Personal inventory uses a fixed number of item slots. The base slot count and any backpack bonuses remain open. Consumables include medical supplies and temporary performance enhancers. Rush remains a trade commodity only.
+
+### Death and succession
+
+When the player character dies, the player takes control of a pedestrian newly recruited into the same Syndicate. The new character starts at the lowest rank, **Runner**, regardless of the previous character’s rank. Even the death of a player-controlled Executive returns the player to the streets as a Runner.
+
+All possessions carried at death become lootable, including equipped items and carried Tokens. Banked wealth and property pass through inheritance rules. Who inherits remains open.
+
 ## Developer knowledge — spoilers
 
 Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
