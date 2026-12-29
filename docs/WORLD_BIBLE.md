@@ -292,6 +292,30 @@ Personality influences whether a civilian flees, takes cover or fights back. Arm
 
 Maintain a fixed population by replacing people who die. Replacement characters receive their own identities and occupations.
 
+## Businesses and NeoNovaNet
+
+Independent businesses must obtain a Novapic license to operate. Novapic also owns subsidiaries, including Digital Cowboy.
+
+Customers visit physical storefronts to buy goods and access services. The fictional NeoNovaNet addresses below can appear on signs and advertisements. They do not provide remote shopping or service access.
+
+Syndicates can collect protection payments from businesses within their territory. They can also purchase businesses outright. Territorial control alone does not transfer ownership.
+
+### Brand directory
+
+| Brand | Industry | NeoNovaNet address |
+| --- | --- | --- |
+| Novapic | Corporate sovereignty | `nnn.novapic.com` |
+| Digital Cowboy | Firearms | `nnn.digitalcowboy.com` |
+| TokenTrust | Banking | `nnn.tokentrust.com` |
+| Second Nature | Cybernetics | `nnn.secondnature.com` |
+| MeatSpace | Medical services | `nnn.meatspace.com` |
+| ReVolt | Vehicles | `nnn.revolt.com` |
+| Aftermarket | Equipment and general merchandise | `nnn.aftermarket.com` |
+| DeadDrop | Delivery and logistics | `nnn.deaddrop.com` |
+| BlockWatch | News and territorial reporting | `nnn.blockwatch.com` |
+| PreOwned | Used equipment and salvage | `nnn.preowned.com` |
+| LifeLine | Insurance | `nnn.lifeline.com` |
+
 ## Developer knowledge — spoilers
 
 Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
