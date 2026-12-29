@@ -86,11 +86,11 @@ The player begins as a **Runner**. Each Syndicate starts on one block with separ
 
 The three building names are **HQ** for central leadership, **Operations Center** for local influence and distribution, and **Factory** for production.
 
-The Executive has five powers.
+The Executive role has five defined powers. Price control is planned for a later release.
 
 1. Set territorial expansion priorities.
 2. Set defensive staffing levels.
-3. Set the product price.
+3. Set product prices once adjustable pricing is available.
 4. Break a reputation tie between eligible candidates when a position opens. Without both a vacancy and a tie, the Executive has no discretionary promotion choice.
 5. Set rules for engaging civilians.
 
@@ -159,7 +159,7 @@ Novapic licenses the Syndicate. Selling Rush remains illegal under its Constitut
 
 ### Initial product — Rush
 
-Rush is the sole product. Factories produce it, Runners sell it to civilians, and the Executive sets the price. All Rush has the same quality.
+Rush is the sole product. Factories produce it and Runners sell it to civilians at a fixed price of **$10 per unit** in the current build. All Rush has the same quality.
 
 Demand is universal. Every civilian is a potential customer, with no preference filter. This does not guarantee a sale on every approach.
 
@@ -167,7 +167,23 @@ Rush serves only as an economic commodity. Neither players nor NPCs can use it a
 
 ### Planned expansion
 
-Future designs will add product variety, differences in quality and individual civilian preferences. Additional product names, quality mechanics and preference rules remain open.
+Future designs will let Executives set prices and will add product variety, differences in quality and individual civilian preferences. Additional product names, quality mechanics and preference rules remain open.
+
+## Weapons and manufacturers
+
+### Initial weapon
+
+The **Legacy Pistol** is the only weapon in the initial roster. Its manufacturer, **Digital Cowboy**, is a Novapic subsidiary.
+
+### Equipment rules
+
+- Each weapon model has fixed, standardized statistics.
+- Ammunition is finite and tracked by caliber. A weapon requires ammunition of its designated caliber.
+- Syndicate members buy their own weapons with personal funds. The same rule applies to the player and NPCs.
+
+### Planned expansion
+
+The weapon catalog will expand to include additional weapon types and prices. The Legacy Pistol’s caliber, purchase price and how a new Runner obtains their first pistol remain open.
 
 ## Developer knowledge — spoilers
 
