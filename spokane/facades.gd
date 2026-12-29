@@ -10,6 +10,7 @@ const LIGHT = 10
 const SOLAR = 11
 const SKYLIGHT = 12
 const METAL = 13
+const FAN = 14
 const Y = Vector3.UP
 const DARK = Color("293239")
 const TRIMS = [Color("c6ad8c"),Color("a39c8c"),Color("52616c"),Color("96785c")]

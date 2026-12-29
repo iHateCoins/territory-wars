@@ -83,6 +83,17 @@ void fragment() {
 		shine = 0.64;
 	} else if (surface==13) {
 		rough = 0.55;
+	} else if (surface==14) {
+		vec2 xy = UV2*2.0-1.0;
+		float r = length(xy);
+		float aa = clamp(fwidth(r),0.012,0.15);
+		float rim = smoothstep(0.86-aa,0.86+aa,r);
+		float hub = 1.0-smoothstep(0.17-aa,0.17+aa,r);
+		float rings = smoothstep(0.65,0.95,cos(37.7*r));
+		float spokes = 1.0-smoothstep(0.02,0.02+aa,min(abs(xy.x),abs(xy.y)));
+		float grille = max(hub,max(spokes,0.59*rings));
+		paint *= mix(0.08+0.77*grille,1.0,rim);
+		rough = 0.52;
 	}
 	ALBEDO = paint;
 	ROUGHNESS = rough;

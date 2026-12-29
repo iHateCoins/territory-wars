@@ -1,9 +1,12 @@
 extends RefCounted
 
 var pavement = preload("pavement.gd").new()
+var furniture = preload("furniture.gd").new()
 var junctions := {}
 var crossings := 0
 var equipment := 0
+var relays := 0
+var ducts := 0
 var lamps := 0
 var rng := RandomNumberGenerator.new()
 
@@ -126,11 +129,41 @@ func rooftop(w,poly,h,id):
 		w.facade.tag(w,id,w.facade.METAL)
 		box(w,base,Vector3(3.6,0.23,2.35),Color("373f49"))
 		box(w,base+Vector3.UP*0.23,Vector3(3.3,0.96,2.05),Color("aeb6b3"))
+		# Paired grilles use one panel each, replacing the old triangle fans.
 		for dx in [-0.78,0.78]:
-			var fan = base+Vector3(dx,1.21,0)
-			for k in 12:
-				var angle = TAU*k/12
-				var next = TAU*(k+1)/12
-				w.tri(fan,fan+Vector3(cos(angle),0,sin(angle))*0.62,fan+Vector3(cos(next),0,sin(next))*0.62,Color("45505a"))
-			box(w,fan+Vector3.UP*0.018,Vector3(0.31,0.04,0.31),Color("818987"))
+			var fan = base+Vector3(dx,1.20,0)
+			var u = Vector3.RIGHT*0.735
+			var v = Vector3.BACK*0.735
+			w.facade.panel(w,id,w.facade.FAN,fan-u+v,fan+u+v,fan+u-v,fan-u-v,Color("97a7ad"))
+		w.facade.tag(w,id,w.facade.METAL)
+		for z in [-1.04,1.04]:
+			var p = base+Vector3(0,0.39,z)
+			for slat in 3:
+				var q = p+Vector3.UP*slat*0.22
+				w.quad(q-Vector3.RIGHT*1.38,q+Vector3.RIGHT*1.38,q+Vector3.RIGHT*1.38+Vector3.UP*0.12,q-Vector3.RIGHT*1.38+Vector3.UP*0.12,Color("36464b"))
+		# Stay inside the existing 2.47 m exclusion radius. No extra RNG draws.
+		if installed.size()==1 and id%3==0:
+			relay(w,id,base+Vector3(-1.34,0,-1.58))
+		else:
+			duct(w,base)
 		equipment += 1
+
+func duct(w,base):
+	var steel = Color("77868a")
+	box(w,base+Vector3(0.92,0.06,1.39),Vector3(0.62,0.53,0.75),steel)
+	box(w,base+Vector3(-0.25,0.06,1.52),Vector3(1.76,0.53,0.49),steel)
+	for x in [-1.05,-0.31,0.51]:
+		box(w,base+Vector3(x,0.06,1.52),Vector3(0.084,0.57,0.55),Color("b3bcba"))
+	ducts += 1
+
+func relay(w,id,base):
+	var steel = Color("58636a")
+	box(w,base,Vector3(0.79,0.37,0.75),steel)
+	box(w,base,Vector3(0.14,3.6,0.14),steel)
+	box(w,base+Vector3.UP*2.36,Vector3(1.28,0.11,0.13),steel)
+	for x in [-0.55,0.55]:
+		box(w,base+Vector3(x,1.77,0),Vector3(0.22,1.31,0.36),Color("ded6c3"))
+	w.facade.tag(w,id,w.facade.LIGHT)
+	box(w,base+Vector3.UP*3.6,Vector3(0.2,0.23,0.2),Color("ff4927"))
+	w.facade.tag(w,id,w.facade.METAL)
+	relays += 1

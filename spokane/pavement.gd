@@ -112,6 +112,9 @@ func walks(w,graph):
 			poly = rounded(poly)
 		kind(w,CONCRETE)
 		if not hole:
+			var lot_data = region(poly)
+			lot_data.signals = []
+			w.decor.furniture.lots.append(lot_data)
 			fill(w,poly,DECK,Color("b7b1a7"))
 			for inner in Geometry2D.offset_polygon(poly,-WALK,Geometry2D.JOIN_MITER):
 				fill(w,inner,DECK+0.008,Color("807e75"))
@@ -239,6 +242,7 @@ func build(w,decor,graph):
 	rng.seed = w.profile.seed ^ 58731
 	w.batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	walks(w,graph)
+	decor.furniture.prepare(w)
 	for line in w.CITY.roads:
 		var progress = 0.0
 		for j in range(1,line.size()):
@@ -263,13 +267,6 @@ func build(w,decor,graph):
 				if not decor.near_junction(p,11.5):
 					detail(w,Vector2(p.x,p.z),Vector2(axis.x,axis.z))
 				k += 21
-			kind(w,0)
-			for n in range(12,int(length)-5,33):
-				var p = a+axis*n+Vector3.UP*(DECK-a.y)
-				if not decor.near_junction(p,11):
-					decor.lamp(w,p+side*5.95,side)
-					decor.lamp(w,p-side*5.95,-side)
-					decor.box(w,p+side*5.97+axis*2.3,Vector3(0.61,0.91,0.61),Color("326258"))
 			progress += length
 	kind(w,PAINT)
 	for point in decor.junctions:
@@ -288,4 +285,6 @@ func build(w,decor,graph):
 				var p = mid+side*n*0.91
 				w.strip(p-axis*1.02,p+axis*1.02,0.46,WHITE)
 			decor.crossings += 1
+			decor.furniture.crossing(mid,axis,side)
+	decor.furniture.populate(w)
 	w.finish_batch(false,false)

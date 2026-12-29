@@ -69,6 +69,7 @@ void fragment() {
 	vec2 slope = vec2(dFdx(relief),dFdy(relief))/max(fwidth(ground),vec2(0.03));
 	NORMAL = normalize(n-vec3(slope,0.0)*strength);
 	ALBEDO = base;
+	EMISSION = surface == 8 ? base * (OUTPUT_IS_SRGB ? 0.7 : 2.3) : vec3(0.0);
 	ROUGHNESS = rough;
 	SPECULAR = surface == 5 ? 0.54 : 0.28;
 }
