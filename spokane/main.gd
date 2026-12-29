@@ -17,6 +17,7 @@ var notice = Label.new()
 var buttons = {}
 var confirm = ""
 var loading = false
+var presentation = preload("title/presentation.gd").new()
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,10 +26,13 @@ func _ready():
 	var layer = CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
+	get_window().title = "Hostile Acquisition"
 	layer.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.draw.connect(paint)
 	screen.resized.connect(layout)
+	screen.add_child(presentation)
+	presentation.district = profile.name.to_upper()+"    /    "+str(map.blocks.size())+" BLOCKS"
 	screen.add_child(panel)
 	panel.add_theme_constant_override("separation",7)
 	screen.add_child(notice)
@@ -36,13 +40,22 @@ func _ready():
 	notice.add_theme_font_size_override("font_size",14)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	menu()
+	panel.hide()
+	notice.hide()
+	layout()
 
 func layout():
-	var scale_factor = minf(1.0,minf(screen.size.x/440.0,screen.size.y/590.0))
-	var left = maxf(22.0,screen.size.x*0.075)
+	var scale_factor = minf(1.0,minf(screen.size.x/440.0,screen.size.y/640.0))
+	if not city:
+		scale_factor = minf(screen.size.x/760.0,screen.size.y/720.0)
+		if screen.size.x < screen.size.y:
+			scale_factor = minf(screen.size.x/440.0,screen.size.y/720.0)
+	var left = minf(0.06*screen.size.x,70*scale_factor)
+	presentation.menu_scale = scale_factor
+	presentation.menu_edge = left+365*scale_factor
+	presentation.queue_redraw()
 	panel.scale = Vector2.ONE*scale_factor
-	panel.position = Vector2(left,screen.size.y/2-(102 if city else 80)*scale_factor)
+	panel.position = Vector2(left,screen.size.y/2-(102 if city else 126)*scale_factor)
 	panel.size = Vector2(320,0)
 	notice.scale = panel.scale
 	notice.position = Vector2(left,panel.position.y+panel.get_combined_minimum_size().y*scale_factor+14*scale_factor)
@@ -51,46 +64,17 @@ func layout():
 
 func paint():
 	var s = screen.size
-	screen.draw_rect(Rect2(Vector2.ZERO,s),Color("07101bdd") if city else INK)
 	if not city:
-		var k = maxf(s.x*0.77/map.size.x,s.y*1.12/map.size.y)
-		var origin = Vector2(s.x*0.76,s.y*0.51)
-		var xf = Transform2D(-0.21,origin).scaled_local(Vector2.ONE*k)
-		xf.origin -= xf.basis_xform(map.size/2)
-		for i in map.blocks.size():
-			var tint = PALETTE[map.owners[i]]
-			var poly = xf*map.blocks[i]
-			screen.draw_colored_polygon(poly,INK.lerp(tint,0.20))
-			poly.append(poly[0])
-			screen.draw_polyline(poly,INK.lerp(tint,0.62),2,true)
-		for b in profile.data.buildings:
-			var poly = xf*Geography.polygon(b)
-			poly.append(poly[0])
-			screen.draw_polyline(poly,Color("dff8ff4a"),1,true)
-		for road in profile.data.roads:
-			screen.draw_polyline(xf*Geography.polygon(road),Color("0c1622"),4,true)
-		for i in map.blocks.size():
-			var c = profile.data.blocks[i].c
-			var p = xf*Vector2(c[0],c[1])
-			screen.draw_circle(p,6,INK)
-			screen.draw_circle(p,3,PALETTE[map.owners[i]])
-		var pin = xf*Vector2(map.spawn.x,map.spawn.z)
-		screen.draw_arc(pin,16,0,TAU,48,GOLD,2,true)
-		screen.draw_circle(pin,6,GOLD)
-		var edge = panel.position.x+340*panel.scale.x
-		screen.draw_rect(Rect2(0,0,edge,s.y),INK)
-		for i in 100:
-			var shade = INK
-			shade.a = 1-i/100.0
-			screen.draw_rect(Rect2(edge+2*i,0,2,s.y),shade)
+		return
+	screen.draw_rect(Rect2(Vector2.ZERO,s),Color("07101bdd"))
 	var font = ThemeDB.fallback_font
 	var u = panel.scale.x
 	screen.draw_set_transform(panel.position,0,Vector2.ONE*u)
 	screen.draw_rect(Rect2(0,-146,36,3),GOLD)
 	screen.draw_string(font,Vector2(0,-119),profile.name.to_upper()+"    /    "+str(map.blocks.size())+" BLOCKS",0,-1,14,PALETTE[0])
-	var title = "PAUSED" if city else "TERRITORY"
+	var title = "PAUSED"
 	screen.draw_string(font,Vector2(-3,-62),title,0,-1,55,Color.WHITE)
-	screen.draw_string(font,Vector2(-2,-19),city.war.org.rank_name().to_upper()+"   /   "+city.GANGS[city.war.org.team].to_upper() if city else "WARS",0,-1,20 if city else 42,GOLD)
+	screen.draw_string(font,Vector2(-2,-19),city.war.org.rank_name().to_upper()+"   /   "+city.GANGS[city.war.org.team].to_upper(),0,-1,20,GOLD)
 	screen.draw_set_transform(Vector2.ZERO)
 	screen.draw_string(font,Vector2(panel.position.x,s.y-16),"PRE-BETA    /    © OpenStreetMap contributors · ODbL",0,-1,11,Color("98aebc"))
 
@@ -129,6 +113,10 @@ func slot_text(label,data):
 	return label+"    ·    "+stamp.substr(5,11)
 
 func menu(message=""):
+	presentation.menu_open = true
+	presentation.visible = city==null
+	panel.show()
+	notice.show()
 	screen.show()
 	get_tree().paused = city!=null
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -161,7 +149,7 @@ func menu(message=""):
 		action("load",slot_text("Load game",manual),manual!=null)
 		action("quit","Exit game")
 		if not message:
-			notice.text = "Ground Up   •   Start as a Recruit with eight allies, one block and a factory."
+			notice.text = "Ground Up   •   Start as a Runner with eight allies, one block and a factory."
 			if (not automatic and FileAccess.file_exists(auto_path)) or (not manual and FileAccess.file_exists(manual_path)):
 				notice.text = "An incompatible or damaged save was skipped."
 	for b in panel.get_children():
@@ -247,6 +235,13 @@ func transition(id):
 				menu("Unable to write the autosave.")
 
 func _input(event):
+	if not presentation.menu_open:
+		if (event is InputEventKey and event.pressed and not event.echo) or ((event is InputEventMouseButton or event is InputEventJoypadButton or event is InputEventScreenTouch) and event.pressed):
+			get_viewport().set_input_as_handled()
+			presentation.advance()
+			if presentation.menu_open:
+				menu()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
 		if loading or (city and not screen.visible and city.directory.visible):
 			return

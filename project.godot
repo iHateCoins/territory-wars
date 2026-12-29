@@ -1,6 +1,8 @@
 config_version=5
 [application]
 config/name="Territory Wars"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
 run/main_scene="res://spokane/main.tscn"
 [rendering]
 renderer/rendering_method="gl_compatibility"
