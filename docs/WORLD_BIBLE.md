@@ -74,9 +74,34 @@ For example, a new boss might gamble more of the treasury on expansion than the 
 
 The player begins as a recruit. Each gang starts small on one block with separate buildings for its headquarters and factory. Its chain of command runs from recruit through soldier, lieutenant and captain to boss. It has to build its customer base and earn the Tokens to expand.
 
+### Initial archetype pool
+
+These five designs use mechanics present in the Ground Up simulation. The percentages are starting points for balancing. The modifiers themselves have yet to be implemented.
+
+| Archetype | Permanent bonus | Permanent penalty |
+| --- | --- | --- |
+| Industrialists | +20% factory production | −10% sales revenue |
+| Dealers | +20% sales revenue | −10% factory production |
+| Enforcers | +15% maximum health | −15% movement speed |
+| Runners | +15% movement speed | −10% maximum health |
+| Mobilizers | +20% recruitment rate | +15% member compensation costs |
+
+For Mobilizers, decide how to fund higher compensation within the existing revenue split before implementing the modifier.
+
+### Deferred designs
+
+Keep these out of generation until both sides of the tradeoff work. Cybernetic augmentation remains part of the setting. Augmented is excluded from the roster while cybernetic costs and effectiveness are unavailable.
+
+| Archetype | Proposed bonus | Proposed penalty | Waiting on |
+| --- | --- | --- | --- |
+| Gunslingers | +15% weapon accuracy | −10% maximum health | Weapon accuracy design |
+| Hustlers | +20% carrying capacity | −10% weapon accuracy | Weapon accuracy design |
+| Expansionists | −20% territorial acquisition costs | +15% construction costs | Novapic registration and transfer fees |
+| Fortifiers | −20% construction costs | +15% territorial acquisition costs | Novapic registration and transfer fees |
+
 ### Decisions still open
 
-- Which cultural archetypes belong in the initial pool, and what distinguishes each one?
+- Does each gang draw one archetype, combine compatible archetypes or draw traits from a point budget?
 - Which name fragments, symbols and colors can each archetype draw from?
 - Which stats receive bonuses and penalties, and how large should the effects be?
 - Which decisions can a boss's personality influence?
