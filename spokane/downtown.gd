@@ -229,7 +229,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nB   Goods / handoff     M   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nB   Goods / handoff     M   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     J   Finances     F4   Command override     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -246,7 +246,7 @@ func _ready():
 
 func _input(event):
 	if chart.visible:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M,KEY_ESCAPE]:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M,KEY_ESCAPE,KEY_J]:
 			manpower.close()
 		elif event is InputEventMouse:
 			manpower.pointer(event)
@@ -265,15 +265,21 @@ func _input(event):
 			directory.open()
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode==KEY_M:
+		if event.keycode==KEY_F4 and war.ground:
+			war.start.override_rank = not war.start.override_rank
+			life.say("Command override "+("enabled" if war.start.override_rank else "disabled"))
+		if event.keycode==KEY_M or (war.ground and event.keycode==KEY_J):
 			hud.hide()
-			manpower.open()
+			manpower.open(event.keycode==KEY_J)
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
-		if event.keycode==KEY_V and war.ground and war.start.wallet.cash>0:
-			war.start.returning = not war.start.returning
+		if event.keycode==KEY_V and war.ground:
+			if war.start.wallet.cash>0:
+				war.start.returning = not war.start.returning
+			elif war.org.player_rank in [1,2,3] and war.start.wallet.goods==0:
+				war.start.officer_duty = not war.start.officer_duty
 			war.start.next_review = 0
 		if event.keycode==KEY_B and war.ground:
 			war.start.request = true

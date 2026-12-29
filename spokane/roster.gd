@@ -163,6 +163,8 @@ func show_member(index):
 	profile.scroll_to_line(0)
 	if index<0:
 		profile.text = "You   /   "+org.rank_name()+"\n\n"
+		if city.war.ground:
+			profile.text += finances(city.war.start.wallet)+"\nDeliveries, service and trust improve promotion odds.\n\n"
 		if org.team==0:
 			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nVictory   +10 reputation\nCivilian death   −15 reputation\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
 		else:
@@ -173,10 +175,15 @@ func show_member(index):
 	profile.text += "Reputation    %d\nFire discipline    %s\n" % [npc.get("reputation",0),"Reckless" if npc.get("reckless",false) else "Cautious"]
 	if city.war.ground:
 		var start = city.war.start
-		var duty = "HQ guard" if start.guards.has(npc.title) else npc.role.capitalize()
-		var bag = start.accounts.get(npc.title,{})
-		profile.text += "Duty    %s\nPersonal cash    $%.2f\n" % [duty,bag.get("earned",0)/100.0]
+		var duty = city.war.deployment.bases.get(start.guards[npc.title],"Post")+" guard" if start.guards.has(npc.title) else npc.role.capitalize()
+		profile.text += "Duty    "+duty+"\n"
+		if start.accounts.has(npc.title):
+			profile.text += finances(start.accounts[npc.title])
 	if npc.grudge!="":
 		profile.text += "Remembers losing "+npc.grudge+"\n"
 	profile.text += "\n"+"\n\n".join(npc.history)
 
+
+func finances(b):
+	var ledger = city.war.start.ledger
+	return "%s   •   Personal $%.2f\nCarrying $%.2f   •   Pending $%.2f\nLast pay $%.2f   •   Lifetime $%.2f\n%d deliveries\n" % [ledger.condition(b),b.wealth/100.0,ledger.carried(b)/100.0,ledger.pending(b)/100.0,b.last/100.0,b.earned/100.0,b.jobs]

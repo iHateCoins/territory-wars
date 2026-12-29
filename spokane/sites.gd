@@ -68,6 +68,8 @@ func succeed(team,lost):
 	mark(best)
 	if team==war.org.team:
 		war.org.home = best
+		if war.ground:
+			war.start.player_home = best
 	war.deployment.review_in = 0
 	notify(best,"%s HQ moved to #%d" % [city.GANGS[team],best+1])
 
@@ -120,11 +122,21 @@ func active(team):
 func building(i):
 	return sites.has(i) and sites[i].left>0
 
+func cost(id,factory):
+	if not war.ground:
+		return 0
+	if not factory:
+		return 100000
+	var area = city.geo.buildings[id].floor_area
+	return 50000 if area<500 else 150000 if area<1500 else 400000
+
 func reason(team,i):
 	if not war.live_caps:
 		return "Choose Influence to build"
 	if i<0 or i>=city.blocks.size() or city.gang(i)!=team:
 		return "Requires friendly control"
+	if war.ground and war.start.factories.has(i):
+		return "Factory operating"
 	if war.deployment.bases.has(i):
 		return "Block already has a base"
 	if city.geo.by_block[i].is_empty():
@@ -156,19 +168,29 @@ func announce(team,line):
 		war.life.say(line)
 	war.dirty = true
 
-func begin(team,i,id):
+func begin(team,i,id,factory=false,automatic=false):
 	if reason(team,i)!="" or not city.geo.by_block[i].has(id):
 		return false
 	var b = city.geo.buildings[id]
 	if city.geo.conversions.has(b.id):
 		return false
-	sites[i] = {"building":id,"team":team,"left":BUILD}
+	if factory and not war.ground:
+		return false
+	var price = cost(id,factory)
+	if war.ground:
+		if not automatic and (team!=war.org.team or not war.start.may_order(i,true)):
+			return false
+		if war.start.treasury.get(team,0)<price:
+			return false
+		war.start.treasury[team] -= price
+		war.start.ledger.spent += price
+	sites[i] = {"building":id,"team":team,"left":BUILD,"factory":factory}
 	city.geo.convert(id,"Construction")
 	war.deployment.bases[i] = "Construction"
 	sync_population(i)
 	mark(i)
 	war.deployment.review_in = 0.0
-	announce(team,"%s began a clubhouse on #%d. Six defenders requested." % [city.GANGS[team],i+1])
+	announce(team,"%s began a %s on #%d. Six defenders requested." % [city.GANGS[team],"factory" if factory else "clubhouse",i+1])
 	return true
 
 func captured(i,was_hq=false):
@@ -188,9 +210,37 @@ func captured(i,was_hq=false):
 		announce(site.team,"%s lost %s on #%d." % [city.GANGS[site.team],"construction" if site.left>0 else "a clubhouse",i+1])
 	war.dirty = true
 
+func abandon(i):
+	var g = war.org.team
+	if not war.ground or city.gang(i)!=g or not war.start.may_order(i,true) or war.fronts.battles.has(i):
+		return false
+	if building(i):
+		unmark(i)
+		city.geo.convert(sites[i].building,"")
+		sites.erase(i)
+		war.deployment.bases.erase(i)
+		sync_population(i)
+	elif war.start.factories.has(i) and war.start.factories.values().filter(func(f):return f.team==g).size()>1:
+		war.start.lost(i)
+	else:
+		return false
+	announce(g,"Housing restored on #%d." % (i+1))
+	return true
+
 func complete(i):
 	var site = sites[i]
 	site.left = 0.0
+	if site.get("factory",false):
+		unmark(i)
+		sites.erase(i)
+		war.deployment.bases.erase(i)
+		city.geo.convert(site.building,"Factory")
+		war.start.factories[i] = {"id":site.building,"team":site.team,"stock":0,"progress":0.0}
+		war.start.mark(i)
+		cooldowns[site.team] = COOLDOWN
+		sync_population(i)
+		notify(i,"%s opened a factory on #%d." % [city.GANGS[site.team],i+1])
+		return
 	war.deployment.bases[i] = "Clubhouse"
 	city.geo.convert(site.building,"Clubhouse")
 	mark(i)
@@ -232,7 +282,7 @@ func tick(dt):
 		if plan_in<=0:
 			plan_in = 30.0
 			for team in city.GANGS.size():
-				if team!=war.org.team and team!=war.start.NEUTRAL and city.owners.has(team):
+				if (team!=war.org.team or (war.ground and war.org.player_rank<3)) and team!=war.start.NEUTRAL and city.owners.has(team):
 					plan(team)
 
 # Limited site selection for rival gangs. Compare the recruit capacity
@@ -240,6 +290,15 @@ func tick(dt):
 func plan(team):
 	if active(team)>=0 or cooldowns.has(team):
 		return
+	var factory = false
+	var budget = war.start.treasury.get(team,0)
+	var rebuilding = false
+	if war.ground:
+		var plants = war.start.factories.values().filter(func(f):return f.team==team)
+		rebuilding = plants.is_empty()
+		factory = rebuilding or (plants.all(func(f):return f.stock<5) and war.org.members(team).size()>=15*plants.size())
+		if not rebuilding and budget<(75000 if factory else 125000):
+			return
 	var live = war.influence.coverage(team)
 	var best = -INF
 	var choice = -1
@@ -248,7 +307,7 @@ func plan(team):
 	for i in city.blocks.size():
 		if reason(team,i)!="":
 			continue
-		if rows[i].assigned+war.deployment.available(i,rows)<6:
+		if not rebuilding and rows[i].assigned+war.deployment.available(i,rows)<6:
 			continue
 		var forecast = war.influence.forecast(team,i)
 		var gain = 0.0
@@ -257,14 +316,18 @@ func plan(team):
 				gain += war.life.pop.totals[j]*(forecast[j].percent-live[j].percent)*(0.0015 if war.deployment.frontline(j) else 0.003)
 		for id in city.geo.by_block[i]:
 			var loss = war.life.pop.totals[i]-new_total(i,id)
+			if war.ground and cost(id,factory)>budget:
+				continue
 			var score = gain-loss*(0.15 if war.deployment.frontline(i) else 0.30)
+			if factory:
+				score = live[i].percent*clampf(city.geo.buildings[id].floor_area/600.0,0.2,2.0)-loss-cost(id,true)/10000.0
 			if score>best:
 				best = score
 				choice = i
 				site = id
 	var backup = sites.keys().any(func(i):return sites[i].team==team and war.deployment.bases.get(i)=="Clubhouse")
-	if choice>=0 and (best>0 or not backup):
-		begin(team,choice,site)
+	if choice>=0 and (factory or best>0 or not backup):
+		begin(team,choice,site,factory,true)
 
 func pack():
 	return {"defeated":defeated,"news":news,"records":sites,"cooldowns":cooldowns,"securing":securing,"plan":plan_in}
@@ -283,7 +346,7 @@ func restore(data):
 	for k in data.records:
 		var r = data.records[k]
 		var i = int(k)
-		sites[i] = {"building":int(r.building),"team":int(r.team),"left":r.left}
+		sites[i] = {"building":int(r.building),"team":int(r.team),"left":r.left,"factory":r.get("factory",false)}
 		mark(i)
 		war.life.pop.totals[i] = mini(city.geo.street_count(i),city.geo.housing(i))
 

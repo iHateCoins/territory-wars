@@ -99,6 +99,7 @@ func run():
 	w.fronts.update_front(battle,city.hold_seconds)
 	check(city.gang(next)==0 and pop.quotas[next]>0,"Neutral claim unlocks growth")
 	for k in 10:
+		s.elapsed += 6
 		pop.enroll()
 	check(w.org.members(0).size()>8,"Recruits after expansion")
 	w.save_state()

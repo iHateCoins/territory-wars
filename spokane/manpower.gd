@@ -13,11 +13,15 @@ const LOCK = Rect2(824,298,308,30)
 const PREVIOUS = Rect2(824,371,36,31)
 const NEXT = Rect2(1096,371,36,31)
 const BUILD_BUTTON = Rect2(824,533,308,39)
-const RESET = Rect2(715,17,76,31)
+const RESET = Rect2(953,17,76,31)
 const CLOSE = Rect2(1044,17,88,31)
 const PREFS = "user://strategic_map.cfg"
-const LAYERS = ["Territory","Manpower","Influence","Population","Buildings"]
-var layers = [true,false,false,false,false]
+const LAYERS = ["Territory","Manpower","Influence","Population","Buildings","Economy","Supply","Command"]
+var layers = [true,false,false,false,false,false,false,false]
+var report = false
+var industrial = false
+const PLANT = Rect2(982,533,150,39)
+const CLUB = Rect2(824,533,150,39)
 var zoom = 1.0
 var fit
 var drag_start
@@ -72,7 +76,8 @@ func zoom_at(p,value):
 	origin = p-anchor*factor
 	clamp_view()
 
-func open():
+func open(finances=false):
+	report = finances
 	chart.show()
 	city.release_trigger()
 	reset()
@@ -80,6 +85,7 @@ func open():
 	page = 0
 
 func close():
+	report = false
 	drag_start = null
 	chart.hide()
 	city.release_trigger()
@@ -89,6 +95,7 @@ func friendly(i):
 
 func select(i,id=-1):
 	selected = i
+	industrial = false
 	property_id = id
 	preview = -1
 	preview_field = []
@@ -148,12 +155,16 @@ func estimate(i,field):
 	return total*(0.15 if d.frontline(i) else 0.30)*field[i].percent/100.0
 
 func layer_rect(j):
-	return Rect2(159+j*111,17,105,31)
+	return Rect2(133+j*102,17,97,31)
 
 func alert_rect(j):
 	return Rect2(12+j*242,581,235,35)
 
 func pointer(e):
+	if report:
+		if e is InputEventMouseButton and e.pressed and CLOSE.has_point(layout().affine_inverse()*e.position):
+			close()
+		return
 	var p = layout().affine_inverse()*e.position
 	if e is InputEventMouseMotion:
 		if drag_start!=null:
@@ -192,7 +203,7 @@ func click(pixel,bulk):
 	if RESET.has_point(p):
 		reset()
 		return
-	for j in LAYERS.size():
+	for j in (8 if city.war.ground else 5):
 		if layer_rect(j).has_point(p):
 			layers[j] = not layers[j]
 			var prefs = ConfigFile.new()
@@ -243,6 +254,19 @@ func click(pixel,bulk):
 		return
 	if not friendly(selected):
 		return
+	if city.war.ground and BUILD_BUTTON.has_point(p):
+		if not city.war.start.may_order(selected,true):
+			message = "Requires regional Captain or Boss"
+			return
+		if projects.building(selected) or city.war.start.factories.has(selected):
+			if confirming:
+				projects.abandon(selected)
+				select(selected)
+			else:
+				confirming = true
+			return
+	if city.war.ground and layers[5] and (LOCK.has_point(p) or PLUS.has_point(p) or MINUS.has_point(p)):
+		return
 	if LOCK.has_point(p):
 		d.toggle(selected)
 		refresh()
@@ -253,7 +277,8 @@ func click(pixel,bulk):
 			return
 		if preview<0:
 			preview = selected
-			preview_field = city.war.influence.forecast(city.war.org.team,selected)
+			industrial = city.war.ground and PLANT.has_point(p)
+			preview_field = city.war.influence.coverage(city.war.org.team).duplicate(true) if industrial else city.war.influence.forecast(city.war.org.team,selected)
 			if property_id<0:
 				property_id = ids[0]
 			zoom_at(VIEW.get_center(),maxf(zoom,2.4))
@@ -262,7 +287,7 @@ func click(pixel,bulk):
 			select(selected,property_id)
 		elif not confirming:
 			confirming = true
-		elif projects.begin(city.war.org.team,selected,property_id):
+		elif projects.begin(city.war.org.team,selected,property_id,industrial):
 			select(selected,property_id)
 
 func polygon(shape):
@@ -355,6 +380,22 @@ func draw_district(i,live,field):
 			lines.append("  ".join(parts))
 		if layers[3] or zoom>=2.25:
 			lines.append("%d pop" % city.life.pop.totals[i])
+	if city.war.ground and friendly(i):
+		var s = city.war.start
+		if layers[5]:
+			var local = s.district(i)
+			lines.append("$%d · %d buyers" % [local.gross/100,local.buyers.size()])
+		if layers[6] and s.factories.has(i):
+			var f = s.factories[i]
+			lines.append("%d/%d · %d%%" % [f.stock,s.storage(f.id),live[i].percent])
+			if f.stock==0:
+				lines.append("Shortage")
+		elif layers[6] and zoom>1.6:
+			var source = s.factory_for(city.gang(i),city.v(center(i)))
+			lines.append("Supply #%d" % (source+1) if source>=0 else "No supply")
+		if layers[7]:
+			var base = s.region(city.gang(i),i)
+			lines.append("Post #%d" % (base+1) if base>=0 else "Isolated")
 	if lines.is_empty():
 		return
 	if d.bases.has(i):
@@ -435,13 +476,19 @@ func panel(live,field):
 	info(168,"Your influence","%d%%" % live[i].percent if preview<0 else "%d%%  →  %d%%" % [live[i].percent,field[i].percent],GREEN)
 	info(190,"Present   /   incoming","%d   /   %d" % [r.present,r.incoming])
 	info(212,"Minimum garrison",d.minimum(i))
-	if own:
+	if own and w.ground and layers[5]:
+		label(824,234,"Economy   /   Toggle off for orders",14,GOLD)
+		economy_info(i)
+	elif own and (not w.ground or w.start.may_order(i)):
 		info(234,"Within two blocks",pool,GREEN)
 		button(MINUS,"−",d.surplus(rows,i,true)>0)
 		button(PLUS,"+",pool>0)
 		label(884,279,"%d assigned" % r.assigned,17,Color.WHITE,188,true)
 		button(LOCK,"Maintain strength   ·   "+(str(d.targets[i]) if i in d.targets else "Off"))
 		label(824,350,message if message!="" else "Shift + click to move up to five",14,GOLD if message!="" else MUTED,308)
+	elif own:
+		label(824,234,"Orders restricted   /   "+w.org.rank_name(),14,GOLD)
+		economy_info(i)
 	else:
 		label(824,257,"NEUTRAL   ·   Hold to claim" if city.gang(i)==w.start.NEUTRAL else "RIVAL TERRITORY",15,tint)
 		label(824,285,"Within reach" if w.border(i) else "Outside attack range",15,MUTED)
@@ -468,8 +515,19 @@ func panel(live,field):
 				change += estimate(k,field)-estimate(k,live)
 				gains += int(field[k].percent>live[k].percent)
 		info(472,"Residents displaced",city.life.pop.totals[i]-projects.new_total(i,id),ALERT)
-		info(494,"Recruit potential","%+.1f   ·   %d blocks gain" % [change,gains],GREEN)
-		label(824,517,"180s build   ·   Recruitment pauses",13,MUTED)
+		if industrial:
+			info(494,"Output   /   storage","%.1f per min   /   %d" % [w.start.rate(id)*live[i].percent*0.6,w.start.storage(id)],GREEN)
+		else:
+			info(494,"Recruit potential","%+.1f   ·   %d blocks gain" % [change,gains],GREEN)
+		if w.ground:
+			var price = projects.cost(id,industrial)
+			var afford = w.start.treasury[w.org.team]>=price
+			label(824,517,"%s   $%d    ·    180s    ·    HQ $%d" % ["Factory" if industrial else "Clubhouse",price/100,w.start.treasury[w.org.team]/100],14,GREEN if afford else ALERT)
+			if not afford:
+				button(BUILD_BUTTON,"Insufficient funds",false)
+				return
+		else:
+			label(824,517,"180s build   ·   Recruitment pauses",13,MUTED)
 		var action = "Confirm conversion" if confirming else "Convert building %03d" % (id+1)
 		button(BUILD_BUTTON,action if w.live_caps else "Forecast only   ·   Clear preview")
 	else:
@@ -480,26 +538,64 @@ func panel(live,field):
 		if sources.size()>3:
 			label(824,490,"   ".join(sources.slice(3,7)),12,MUTED,308)
 		if projects.building(i):
-			info(507,"Construction left",projects.clock(projects.sites[i].left),GOLD)
+			info(507,"Factory" if projects.sites[i].get("factory",false) else "Clubhouse",projects.clock(projects.sites[i].left),GOLD)
+			if w.ground and own and w.start.may_order(i,true):
+				button(BUILD_BUTTON,"Confirm  ·  No refund" if confirming else "Cancel construction")
 		elif own:
 			var reason = projects.reason(w.org.team,i)
 			if d.bases.has(i):
 				info(505,"Operational",d.bases[i],GREEN)
+			elif w.ground and reason=="":
+				if w.start.may_order(i,true):
+					button(CLUB,"Clubhouse")
+					button(PLANT,"Factory")
+				else:
+					button(BUILD_BUTTON,"Requires regional Captain or Boss",false)
 			elif not w.live_caps and not ids.is_empty():
 				button(BUILD_BUTTON,"Preview clubhouse")
 			else:
 				button(BUILD_BUTTON,"Build clubhouse" if reason=="" else reason,reason=="")
-	if own and w.start.factories.has(i):
-		var f = w.start.factories[i]
-		info(533,"Factory #%03d" % (f.id+1),"%d / 100 goods" % f.stock,GREEN)
-		info(554,"HQ guard posts","%d / %d" % [w.start.guards.values().count(i),d.minimum(i)])
-		info(575,"Treasury","$%.2f" % (w.start.treasury[w.org.team]/100.0),GOLD)
-	label(824,603,"Right-click to clear selection",14,MUTED)
+	if own and w.ground:
+		var start = w.start
+		if start.factories.has(i):
+			var f = start.factories[i]
+			info(506,"Stock   /   capacity","%d / %d" % [f.stock,start.storage(f.id)],GREEN)
+			if start.may_order(i,true) and start.factories.values().filter(func(x):return x.team==w.org.team).size()>1:
+				button(BUILD_BUTTON,"Confirm  ·  No refund" if confirming else "Restore housing")
+			else:
+				button(BUILD_BUTTON,"Factory   ·   %d%% efficiency" % live[i].percent,false)
+		var base = start.region(w.org.team,i)
+		label(824,601,"HQ  $%.2f     ·     %s" % [start.treasury[w.org.team]/100.0,"Command #%d" % (base+1) if base>=0 else "Isolated"],14,GOLD)
+		label(824,626,"J   Finances     /     F4   Override "+("ON" if start.override_rank else "off"),13,MUTED)
+	else:
+		label(824,603,"Right-click to clear selection",14,MUTED)
+
+func economy_info(i):
+	var s = city.war.start
+	var area = s.district(i)
+	info(258,"Buyers   /   sales","%d   /   $%d" % [area.buyers.size(),area.gross/100],GREEN)
+	var guard = 0
+	var cash = 0
+	for n in city.war.roster:
+		if n.block==i and city.war.org.active(n) and s.accounts.has(n.title):
+			cash += s.Payroll.carried(s.accounts[n.title])
+			if s.guards.has(n.title):
+				guard += s.accounts[n.title].last
+	info(280,"In transit","$%.2f" % (cash/100.0))
+	info(302,"Guard posts   /   last pay","%d   /   $%.2f" % [s.guards.values().count(i),guard/100.0])
+	info(324,"Clubhouse cash","$%.2f" % (s.ledger.clubs.get(i,0)*0.0062))
+	var base = s.region(city.gang(i),i)
+	var officer = s.nearest_member(city.gang(i),2,city.v(center(i)),INF)
+	label(824,347,"Post #%d   /   Lt. %s" % [base+1,officer.title if officer!=null else "unavailable"] if base>=0 else "Isolated",13,MUTED,308)
 
 func paint():
 	mouse = layout().affine_inverse()*chart.get_local_mouse_position()
 	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),INK)
 	chart.draw_set_transform_matrix(layout())
+	if report:
+		finances()
+		chart.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	var live = city.war.influence.coverage(city.war.org.team)
 	var field = preview_field if preview>=0 else live
 	tags.clear()
@@ -524,12 +620,13 @@ func paint():
 	chart.draw_rect(Rect2(804,66,2000,504),INK)
 	chart.draw_rect(Rect2(804,66,348,582),side)
 	label(16,38,"CITY   /   PAUSED",15,GOLD)
-	for j in LAYERS.size():
+	for j in (8 if city.war.ground else 5):
 		button(layer_rect(j),LAYERS[j])
 		if layers[j]:
-			chart.draw_rect(Rect2(layer_rect(j).position+Vector2(0,30),Vector2(105,3)),GREEN)
+			chart.draw_rect(Rect2(layer_rect(j).position+Vector2(0,30),Vector2(97,3)),GREEN)
 	button(RESET,"Fit")
-	label(824,38,"BLOCK DETAILS",15,MUTED)
+	if not city.war.ground:
+		label(706,38,"BLOCK DETAILS",15,MUTED)
 	button(CLOSE,"Close   M")
 	for j in mini(3,alerts.size()-page*3):
 		button(alert_rect(j),alerts[page*3+j][1])
@@ -540,3 +637,36 @@ func paint():
 	label(14,637,"Wheel  Zoom     Drag  Pan     Gold  In reach     Red  Fight / shortage     Green  Donor / gain     © OpenStreetMap contributors",12,MUTED)
 	panel(live,field)
 	chart.draw_set_transform_matrix(Transform2D.IDENTITY)
+func finances():
+	var s = city.war.start
+	var g = city.war.org.team
+	var row = s.ledger.book(g)
+	var data = s.ledger.history[g]
+	label(28,43,city.GANGS[g].to_upper()+"   /   FINANCES",23,GOLD)
+	label(438,40,"PAUSED     •     2 min intervals     •     Next payroll in "+city.war.projects.clock(s.ledger.due-s.elapsed),15,MUTED)
+	button(CLOSE,"Close   J")
+	label(28,88,"HQ   $%.2f      /      Reserve   $%.2f      /      Lifetime sales   $%.2f      /      Your balance   $%.2f" % [s.treasury[g]/100.0,s.reserves.get(g,0)/100.0,row.gross/100.0,s.wallet.wealth/100.0],18)
+	var names = ["Treasury","Gross sales","Active members","Mean wealth","Produced","Sold","Prolonged hardship","Territory"]
+	for j in 8:
+		var pos = Vector2(28+276*(j%4),116+190*(j/4))
+		var color = [GOLD,GREEN,Color("9de4ff"),GOLD,GREEN,Color("9de4ff"),ALERT,GREEN][j]
+		chart.draw_rect(Rect2(pos,Vector2(266,178)),Color("132533"))
+		label(pos.x+16,pos.y+28,names[j],15,MUTED)
+		if data.is_empty():
+			label(pos.x+16,pos.y+90,"Awaiting first payroll",15,MUTED)
+			continue
+		var value = data.back()[j]
+		label(pos.x+16,pos.y+62,"$%.2f" % value if j in [0,1,3] else str(int(value)),22,color)
+		var high = 1.0
+		for sample in data:
+			high = maxf(high,sample[j])
+		var last = null
+		for k in data.size():
+			var point = pos+Vector2(16+234.0*k/maxi(1,data.size()-1),159-80*data[k][j]/high)
+			if last!=null:
+				chart.draw_line(last,point,color,2,true)
+			last = point
+		chart.draw_circle(last,3,color)
+	label(28,528,"LAST PAYROLL     /     Guard supplements  $%.2f      •      Welfare  $%.2f      •      Your pay  $%.2f" % [row.bonus/100.0,row.welfare/100.0,s.wallet.last/100.0],16,GREEN)
+	label(28,568,"Delivery averages     /     Recruit  $%.2f      •      Soldier  $%.2f      •      Your completed deliveries  %d" % [row.recruit/100.0,row.soldier/100.0,s.wallet.jobs],16)
+	label(28,616,"History shows up to four hours of completed payroll periods. Each chart starts at zero and scales to its own peak.",14,MUTED)

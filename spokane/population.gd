@@ -95,6 +95,8 @@ func civilian_hit(n,amount,impulse,personal=true,shooter=null):
 	war.dirty = true
 
 func record_departure(old):
+	if war.ground:
+		war.start.depart(old)
 	old.body = dead_view
 	old.role = "dead" if old.hp<=0 else "retired"
 	archive.push_front({"reputation":old.reputation,"reckless":old.reckless,"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
@@ -329,8 +331,10 @@ func enroll():
 		var g = war.city.gang(i)
 		if used.has(g):
 			continue
+		used[g] = true
+		if war.ground and not war.start.hiring(g,open[i]):
+			continue
 		replace_member(free.pop_back(),g,i)
 		war.dirty = true
-		used[g] = true
 		if free.is_empty():
 			return

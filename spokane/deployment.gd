@@ -225,6 +225,8 @@ func release(i,count,rows):
 	return sent
 
 func order(i,amount):
+	if war.ground and not war.start.may_order(i):
+		return 0
 	if city.gang(i)!=war.org.team:
 		return 0
 	var rows = stats()
@@ -234,6 +236,8 @@ func order(i,amount):
 	return moved
 
 func toggle(i):
+	if war.ground and not war.start.may_order(i):
+		return
 	if city.gang(i)!=war.org.team:
 		return
 	if targets.has(i):

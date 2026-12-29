@@ -1,13 +1,13 @@
-Territory Wars | M8.0 • Downtown Spokane
+Territory Wars | M8.6.2 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M8.0 • New game / Ground Up
+M8.6.2 • New game / Ground Up
 Foundry, Signal and Violet Club start with one block each and $1,000
 in each treasury. The other 25 blocks are neutral. Every gang has one
 Boss, one Captain, one Lieutenant, two Soldiers and four Recruits.
 You count as a Foundry Recruit. You start with $0, no goods and no
-customers. The NPC Boss remains in charge. Management tools remain
-available for playtesting.
+customers. The NPC Boss remains in charge. F4 toggles a session-only
+command override for playtesting. Use it on the street before opening M.
 
 M shows HQ crowns and blue F factory markers. Starting buildings consume
 housing immediately. Start on the HQ sidewalk. Follow the gold marker to
@@ -19,12 +19,76 @@ carry cash. Press B beside that Soldier to hand over your proceeds.
 Only delivery earns your 12% cut. A full load earns $12. H shows member
 cash and guard assignments. The map and pause menu stop the simulation.
 
-NPC Recruits walk the same circuit. The opening cash route pays the
-Soldier 10%, Lieutenant 8% and Captain 7% on delivery. HQ guards share
-10%, 15% is reserved for later welfare distribution, and 38% plus any
-unallocated guard money goes to HQ. All shares use gross sales.
-This first loop serves starting factories. Satellite payroll, replacement
-factories, dependency, spending and welfare payouts are still pending.
+M8.1–8.6.2 • Ground Up playtest
+
+J opens the paused financial report. Each point covers two minutes of
+unpaused play. The newest 120 periods are retained. H shows personal
+balances, duty, cash in transit, pending cuts, prior pay and lifetime pay.
+Members, inventory and cash can be lost. Keep an eye on who has the money.
+
+M includes three extra layers. Economy shows block sales and distinct
+buyers. Select a friendly block to inspect cash and guards. Turn Economy
+off for manpower orders. Supply shows factory stock, capacity and influence.
+Zoom in to see supply sources. Command shows each block's closest base.
+A tie goes to the lower block number. The sale's region determines where
+the Lieutenant takes the money. A lost route can fall back to HQ.
+
+Recruitment and promotion
+Housing, frontline status and influence limit the total recruit pool.
+Hiring checks run every six seconds. The ceilings per rolling minute are
+2 through 15 members, 3 through 30, 4 through 60, 6 through 120, 8 through
+250 and 10 beyond. Reputation, recent sales, hardship, staffing and open
+slots affect actual hiring. Training takes at least 38 seconds.
+Service, completed deliveries, trust and reputation affect promotion
+odds. The next rank still needs an opening. Soldiers manage their current
+block, Lieutenants also manage neighbors, Captains manage construction
+and orders within their current region, and the Boss has gang-wide access.
+F4 bypasses rank checks only. Costs and security restrictions still apply.
+
+Delivery work
+Soldiers collect from Recruits and pay Lieutenants. Lieutenants bring
+regional receipts to the clubhouse or give HQ receipts to Captains.
+Captains collect at clubhouses and deliver to HQ. B performs the nearby
+handoff. When empty-handed, officers can press V to switch between courier
+guidance and selling goods. Finish any outstanding load after promotion.
+NPCs travel on foot and can be interrupted. Unavailable receivers delay
+delivery. An acting courier can cover a player's vacant NPC shift.
+
+All percentages use gross sales. On delivery, Recruit, Soldier, Lieutenant
+and Captain take 12%, 10%, 8% and 7% respectively. Clubhouse guards split
+8% on deposit. HQ guards split 10% on receipt and 15% enters the payroll
+reserve. HQ retains 30% on regional sales or 38% on direct sales, plus
+unallocated guard shares. Goods and receipts are separate from savings.
+
+Every two minutes up to 80% of the reserve supplements guard pay toward
+125% of mean working Soldier pay at HQ and 110% of mean working Recruit
+pay at clubhouses. Shortfalls are shared proportionally. The last observed
+average is used if that role made no deliveries. Otherwise unpaid active
+members except the Boss split the remainder, capped at 60% of mean Recruit
+pay each. Leftovers go to HQ. Non-Boss NPCs spend up to $1 per period.
+Prolonged hardship slowly affects loyalty and ambition. No debt accrues.
+
+Property
+On an eligible empty block, choose Factory or Clubhouse and inspect the
+building preview before confirming. A clubhouse costs $1,000. Factories
+cost $500 below 500 m² total floor area, $1,500 below 1,500 m² and $4,000
+otherwise. Factory capacity ranges from 40 to 400 units. Production of
+0.2–2 units per second scales with influence and stops during battle.
+One project per gang takes 180 seconds, followed by a 300-second cooldown.
+Newly captured blocks require 120 uncontested seconds first. Construction
+displaces housing and suspends recruitment immediately. Cancel or restore
+spare factories without a refund. The last factory cannot be scrapped.
+A captured factory closes. Rebuilding requires enough cash and an eligible
+block. HQ and factory share a block only at founding. AI bosses use the
+same prices and can build for your gang until you become Captain.
+
+Automated checks from the project root
+godot --headless --fixed-fps 60 -s spokane/check_ground.gd
+godot --headless --fixed-fps 60 -s spokane/check_payroll.gd
+godot --headless --fixed-fps 60 -s spokane/check_economy.gd -- 120
+The last check advances streets and warfare at half-second intervals.
+It checks cash conservation each simulated minute. Combat outcomes and
+timing can differ from real-time play.
 
 HQ guard targets start at three, reserving command and three workers,
 and rise toward eight. Officers are retained as the roster grows.
@@ -38,7 +102,7 @@ Comparison modes
 Standard starts with 550 gang members. Influence starts with 337. Both
 include the manpower tools. All modes share a manual slot and an autosave.
 Save manually before starting a second game to keep the first checkpoint.
-Start fresh. Development format 10 skips previous saves.
+Start fresh. Development format 11 skips previous saves.
 
 M7.3 • Unified strategic map and headquarters
 Press M to pause and open the map. Wheel zooms at the pointer, left drag

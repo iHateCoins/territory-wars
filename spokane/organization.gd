@@ -42,6 +42,9 @@ func start_reputation(npc):
 
 func promotion_weight(n):
 	var base = 0.5+(n.leadership*3+n.loyalty+n.ambition+n.wins*15)/180.0
+	if war.ground:
+		var bag = war.start.funds(n)
+		base += minf(3,bag.jobs*0.05+bag.service*0.04)+n.trust*0.1
 	return base*clampf(1.0+n.reputation/100.0,0.25,2.0)
 
 func record(line,npc=null):
@@ -80,6 +83,9 @@ func openings(rank,count):
 	return 0
 
 func player_weight():
+	if war.ground:
+		var bag = war.start.wallet
+		return clampf(1.0+war.respect*0.5+minf(15,bag.jobs*0.4+bag.service*0.1)+loyal().size(),0.15,200)
 	return clampf(2.0+war.respect*0.65,0.15,200.0)
 
 func fill(g,announce=true,allocation=-1,roster=null):
@@ -209,6 +215,8 @@ func reason(i):
 	return ""
 
 func transfer(npc,g,i):
+	if war.ground:
+		war.start.ledger.drop(war.start.funds(npc))
 	npc.team = g
 	npc.rank = 1
 	npc.loyalty = 80
@@ -241,6 +249,8 @@ func found(label,i):
 	for npc in war.squad:
 		war.patrol(npc,npc.block)
 	war.squad.clear()
+	if war.ground:
+		war.start.ledger.drop(war.start.wallet)
 	team = 3
 	player_rank = 4
 	home = i

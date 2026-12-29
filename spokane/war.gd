@@ -3,7 +3,7 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://territory_auto.json"
-const FORMAT = 10
+const FORMAT = 11
 var live_caps = false
 var ground = false
 var start = preload("ground_up.gd").new()
@@ -159,7 +159,7 @@ static func read_slot(path,profile):
 		return null
 	if data.get("ground")!=null:
 		var mode = data.ground
-		if not mode is Dictionary or not mode.has_all(["factories","treasury","wallet","accounts","reserves","customers","elapsed","home"]):
+		if not mode is Dictionary or not mode.has_all(["factories","treasury","ledger","blocks","wallet","accounts","reserves","customers","elapsed","home"]):
 			return null
 		if not mode.wallet is Dictionary or not mode.wallet.has_all(["goods","cash","earned"]) or not mode.factories is Dictionary:
 			return null
@@ -554,6 +554,8 @@ func tick(delta,firing):
 		refresh_in = 0.08
 	advance_shots(delta)
 	if hp<=0:
+		if ground:
+			start.ledger.drop(start.wallet)
 		if city.impact.stunned<=0:
 			city.impact.ragdoll(city.player.position,city.COLORS[org.team],Vector3(2,2,1),6)
 		for team in fronts.incidents.keys():

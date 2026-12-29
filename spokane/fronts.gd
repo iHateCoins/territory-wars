@@ -102,6 +102,8 @@ func stability(team):
 	return clampi(roundi(20+loyalty/list.size()*0.7+command-losses.get(team,0.0)),0,100)
 
 func eligible(g):
+	if war.ground and war.start.treasury.get(g,0)<25000 and city.owners.count(g)>1 and war.start.factories.values().any(func(f):return f.team==g):
+		return false
 	if g==war.org.team and g!=0:
 		return false # The player commands their independent gang's offensives.
 	if rest.get(g,0.0)>0 or stability(g)<STABILITY_MIN:

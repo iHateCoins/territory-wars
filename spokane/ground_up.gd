@@ -11,7 +11,13 @@ var city
 var homes = []
 var factories = {}
 var treasury = {}
-var wallet = {"goods":0,"cash":0,"earned":0}
+const Payroll = preload("payroll.gd")
+var ledger = Payroll.new()
+var wallet = Payroll.purse()
+var override_rank = false
+var blocks = {}
+var routes = {}
+var workers_by_rank = {}
 var customers = {}
 var accounts = {}
 var elapsed = 0.0
@@ -77,6 +83,8 @@ func open_site(i):
 	var id = pair[1]
 	if team==war.org.team:
 		player_home = i
+	ledger.seed += STARTING_CASH
+	ledger.book(team)
 	treasury[team] = STARTING_CASH
 	factories[i] = {"id":id,"stock":24,"progress":0.0,"team":team}
 	city.geo.convert(pair[0],"HQ")
@@ -99,12 +107,16 @@ func mark(i):
 	markers[i] = pin
 
 func lost(i):
+	if ledger.clubs.has(i):
+		ledger.losses += roundi(ledger.clubs[i]*0.62)
+		ledger.clubs.erase(i)
 	if not factories.has(i):
 		return
 	city.geo.convert(factories[i].id,"")
 	factories.erase(i)
 	markers[i].queue_free()
 	markers.erase(i)
+	war.projects.sync_population(i)
 
 func seed():
 	var count = [0,0,0]
@@ -150,7 +162,7 @@ func guard_target(team):
 	return clampi(workers-3,0,8)
 
 func pack():
-	return {"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
+	return {"ledger":ledger.pack(),"blocks":blocks,"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
 
 func restore(data):
 	for marker in markers.values():
@@ -158,6 +170,12 @@ func restore(data):
 	markers.clear()
 	factories.clear()
 	treasury.clear()
+	reserves.clear()
+	ledger.restore(data.ledger)
+	for i in city.blocks.size():
+		war.life.pop.totals[i] = mini(city.geo.street_count(i),city.geo.housing(i))
+	for k in data.blocks:
+		blocks[int(k)] = data.blocks[k]
 	for key in data.factories:
 		var f = data.factories[key]
 		f.id = int(f.id)
@@ -176,7 +194,7 @@ func restore(data):
 	player_home = int(data.home)
 
 # Money is stored in cents. A batch retains its gross basis until the
-# Captain reaches HQ. The early campaign has no satellite payroll yet.
+# Captain reaches HQ. Clubhouse receipts travel separately.
 var reserves = {}
 var guards = {}
 var runners = {}
@@ -184,20 +202,21 @@ var next_review = 0.0
 var next_orders = 0.0
 var request = false
 var returning = false
+var officer_duty = true
 var hint = ""
 var destination = Vector3.ZERO
 var show_goal = false
 
 func funds(n):
 	if not accounts.has(n.title):
-		accounts[n.title] = {"goods":0,"cash":0,"earned":0,"batches":[0,0,0,0]}
+		accounts[n.title] = Payroll.purse()
 	return accounts[n.title]
 
 func staff():
 	guards.clear()
 	runners.clear()
 	for i in war.deployment.bases:
-		if war.deployment.bases[i]!="HQ":
+		if war.deployment.bases[i] not in ["HQ","Clubhouse"]:
 			continue
 		var g = city.gang(i)
 		var candidates = []
@@ -205,10 +224,16 @@ func staff():
 		for n in war.roster:
 			if n.team!=g or n.block!=i or n.rank>1 or n.role not in ["patrol","defend"] or not n.body.visible:
 				continue
+			if workload(n)>0:
+				runners[n.title] = true
+				need[n.rank] -= 1
+				continue
 			candidates.append(n)
 		# Keep collectors and distributors with outstanding deliveries working.
 		candidates.sort_custom(func(a,b):return workload(a)>workload(b))
-		var target = mini(guard_target(g),candidates.size())
+		var target = mini(guard_target(g) if war.deployment.bases[i]=="HQ" else 6,candidates.size())
+		if war.deployment.bases[i]=="Clubhouse":
+			need = [0,0]
 		# Hold the collection post first. A distributor already deployed
 		# to another block must not silently pull a guard off duty.
 		for rank in [1,0]:
@@ -225,14 +250,33 @@ func staff():
 			guards[n.title] = i
 			funds(n)
 
+	workers_by_rank.clear()
+	for n in war.roster:
+		if n.rank in [1,2,3] and ready(n) and not guards.has(n.title):
+			var key = n.team*10+n.rank
+			if not workers_by_rank.has(key):
+				workers_by_rank[key] = []
+			workers_by_rank[key].append(n)
+
+	# Cover the player's post while they are away. Keep a real courier on
+	# the street even when the player holds the only Captain slot.
+	var rank = war.org.player_rank
+	var team = war.org.team
+	var slot = team*10+rank
+	if rank in [1,2,3] and not workers_by_rank.has(slot):
+		for n in war.roster:
+			if n.team==team and n.rank==(4 if rank==3 else rank-1) and ready(n) and not guards.has(n.title):
+				workers_by_rank[slot] = [n]
+				break
+
 func workload(n):
 	var bag = accounts.get(n.title)
 	if not bag:
 		return 0
-	return bag.goods+bag.cash+bag.batches[1]+bag.batches[2]+bag.batches[3]
+	return bag.regional+bag.goods+bag.cash+bag.batches[1]+bag.batches[2]+bag.batches[3]
 
 func protected_post(n):
-	return (n.rank>=2 and war.deployment.bases.get(n.block)=="HQ") or guards.has(n.title) or (runners.has(n.title) and (n.rank==1 or workload(n)>0))
+	return workload(n)>0 or (n.rank>=2 and war.deployment.bases.get(n.block)=="HQ") or guards.has(n.title) or (runners.has(n.title) and (n.rank==1 or workload(n)>0))
 
 func ready(n):
 	return n.role=="patrol" and war.fronts.standing(n) and not war.fronts.battles.has(n.block)
@@ -246,7 +290,7 @@ func customer(i,p,limit):
 		if not interested(person):
 			continue
 		var dist = person.body.position.distance_to(p)
-		if dist<limit and war.fronts.inside(person.body.position,i) and war.clear_line(p,person.body.position):
+		if dist<limit and war.fronts.inside(person.body.position,i) and (dist>5 or war.clear_line(p,person.body.position)):
 			best = person
 			limit = dist
 	return best
@@ -258,25 +302,46 @@ func collect(f,bag):
 	war.dirty = true
 	return count
 
+func district(i):
+	if not blocks.has(i):
+		blocks[i] = {"gross":0,"buyers":{}}
+	return blocks[i]
+
 func sell(person,bag):
+	var row = ledger.book(city.gang(person.block))
+	row.gross += PRICE
+	row.sales += PRICE
+	row.sold += 1
+	var area = district(person.block)
+	area.gross += PRICE
+	area.buyers[person.title] = true
 	bag.goods -= 1
+	if bag.cash==0:
+		bag.origin = person.block
 	bag.cash += PRICE
 	customers[person.title] = elapsed+45
 	war.dirty = true
 
 func deliver(bag,soldier):
 	var pay = roundi(bag.cash*0.12)
-	funds(soldier).batches[1] += bag.cash
-	bag.earned += pay
+	var target = funds(soldier)
+	if target.batches[1]==0:
+		target.origin = bag.get("origin",soldier.block)
+	target.batches[1] += bag.cash
+	Payroll.pay(bag,pay,0)
 	bag.cash = 0
 	war.dirty = true
 	return pay
 
-func nearest_member(team,rank,p,limit):
+func nearest_member(team,rank,p,limit,exclude=null,source=-1):
 	var best = null
-	for n in war.roster:
-		if n.team!=team or n.rank!=rank or not ready(n) or guards.has(n.title) or not factories.has(n.block):
+	for n in workers_by_rank.get(team*10+rank,[]):
+		if n==exclude or n.team!=team or not ready(n) or guards.has(n.title) or city.gang(n.block)!=team:
 			continue
+		if source>=0 and rank<3 and accounts.has(n.title):
+			var existing = accounts[n.title]
+			if existing.batches[rank]>0 and region(team,existing.get("origin",n.block))!=region(team,source):
+				continue
 		var dist = p.distance_to(n.body.position)
 		if dist<limit and (dist>5 or war.clear_line(p,n.body.position)):
 			limit = dist
@@ -298,7 +363,9 @@ func interact():
 	var p = city.player.position
 	var g = war.org.team
 	var i = war.fronts.territory(p)
-	var soldier = nearest_member(g,1,p,INF) if wallet.cash>0 else null
+	if wallet.cash==0 and wallet.goods==0 and officer_action(g,p):
+		return
+	var soldier = nearest_member(g,1,p,INF,null,wallet.get("origin",i)) if wallet.cash>0 else null
 	if soldier!=null and soldier.body.position.distance_to(p)<5:
 		hint = "[B]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
 		if request:
@@ -309,7 +376,7 @@ func interact():
 	if wallet.cash>0 and returning and soldier!=null:
 		marker(soldier.body.position,"Soldier")
 		return
-	if wallet.goods>0 and i>=0 and city.gang(i)==g:
+	if wallet.goods>0 and i>=0 and city.gang(i)==g and (wallet.cash==0 or region(g,i)==region(g,wallet.origin)):
 		var buyer = customer(i,p,4.5)
 		if buyer!=null:
 			hint = "[B]  Sell one unit   ·   $10"
@@ -317,7 +384,7 @@ func interact():
 				sell(buyer,wallet)
 				war.life.say("Sold 1 unit   •   $10 to deliver")
 			return
-	if wallet.cash>0 and (wallet.goods==0 or soldier==null):
+	if wallet.cash>0 and (wallet.goods==0 or soldier==null or region(g,i)!=region(g,wallet.origin)):
 		if soldier!=null:
 			marker(soldier.body.position,"Soldier")
 		else:
@@ -331,10 +398,9 @@ func interact():
 				return
 		hint = "Find customers on friendly blocks"
 		return
-	for block in factories:
+	var block = factory_for(g,p)
+	if block>=0:
 		var f = factories[block]
-		if f.team!=g:
-			continue
 		var door = entrance(block,f.id)
 		if p.distance_to(door)<5:
 			hint = "[B]  Collect goods   ·   %d in stock" % f.stock if f.stock>0 else "Factory restocking"
@@ -345,103 +411,290 @@ func interact():
 		return
 	hint = "No active factory"
 
-func settle(g,i,gross):
-	var recipients = []
-	for name in guards:
-		if guards[name]==i:
-			recipients.append(name)
-	var share = floori(gross*0.1/maxi(1,recipients.size()))
-	for name in recipients:
-		accounts[name].earned += share
-	var welfare = roundi(gross*0.15)
-	reserves[g] = reserves.get(g,0)+welfare
-	# 37% paid to carriers, unused clubhouse guard money goes to HQ.
-	treasury[g] += roundi(gross*0.63)-welfare-share*recipients.size()
+func rate(id):
+	return clampf(city.geo.buildings[id].floor_area/600.0,0.2,2.0)
 
-# Route along the actual sidewalk, so handoffs do not cut across buildings.
+func storage(id):
+	return clampi(roundi(city.geo.buildings[id].floor_area/5.0),40,400)
+
+func region(g,i):
+	if i<0 or city.gang(i)!=g:
+		return -1
+	var best = -1
+	var distance = 99
+	for source in war.influence.coverage(g)[i].sources:
+		if source.steps<distance or (source.steps==distance and source.block<best):
+			best = source.block
+			distance = source.steps
+	return best
+
+func may_order(i,build=false):
+	if override_rank or war.org.player_rank==4:
+		return true
+	var rank = war.org.player_rank
+	var here = war.fronts.territory(city.player.position)
+	if rank==3:
+		var base = region(war.org.team,i)
+		return base>=0 and base==region(war.org.team,here)
+	if build or rank==0:
+		return false
+	return here==i or (rank==2 and here>=0 and i in city.CITY.blocks[here].adj)
+
+func factory_for(g,p):
+	var best = -1
+	var score = INF
+	for i in factories:
+		var f = factories[i]
+		if f.team!=g or war.fronts.battles.has(i):
+			continue
+		var d = p.distance_to(entrance(i,f.id))+(10000 if f.stock==0 else 0)
+		if d<score:
+			score = d
+			best = i
+	return best
+
+func base_for(g,club=false,origin=Vector3.ZERO):
+	var best = -1
+	var distance = INF
+	for i in war.deployment.bases:
+		if city.gang(i)!=g or war.fronts.battles.has(i) or (not club and war.deployment.bases[i]!="HQ"):
+			continue
+		if club and ledger.clubs.get(i,0)<=0:
+			continue
+		var d = origin.distance_to(door(i))
+		if d<distance:
+			distance = d
+			best = i
+	return best
+
+func door(i):
+	return entrance(i,war.projects.sites[i].building)
+
+func close_to(p,q):
+	return p.distance_to(q)<=5 and war.clear_line(p,q)
+
+# Both player and NPC carriers finish old obligations even after promotion.
+func route_cash(g,b,p,origin,actor=null):
+	var rank = 3 if b.regional+b.batches[3]>0 else 2 if b.batches[2]>0 else 1 if b.batches[1]>0 else 0
+	if rank==0:
+		return false
+	var site = -1
+	var label = ""
+	var receiver = null
+	var goal
+	if rank==3:
+		site = base_for(g)
+		label = "HQ"
+	elif rank==2:
+		var base = region(g,int(b.get("origin",origin)))
+		if war.deployment.bases.get(base)=="Clubhouse" and not war.fronts.battles.has(base):
+			site = base
+			label = "Clubhouse"
+	if site>=0:
+		goal = door(site)
+	elif rank<3:
+		receiver = nearest_member(g,rank+1,p,INF,actor,b.get("origin",origin))
+		if receiver!=null and receiver!=actor:
+			goal = receiver.body.position
+			label = war.org.RANK[rank+1]
+	if goal==null:
+		if actor==null:
+			hint = "Waiting for a receiver"
+		return true
+	if not close_to(p,goal):
+		if actor==null:
+			marker(goal,label)
+		else:
+			actor.errand = goal
+		return true
+	if actor==null:
+		hint = "[B]  Deliver to "+label
+		if not request:
+			return true
+	var gross = b.batches[rank]
+	if rank==3:
+		ledger.settle(self,g,site,gross,b.regional)
+		gross += b.regional
+		b.regional = 0
+	elif site>=0:
+		ledger.deposit(self,g,site,gross)
+	else:
+		var target = funds(receiver)
+		if rank==1 and target.batches[2]==0:
+			target.origin = b.get("origin",origin)
+		target.batches[rank+1] += gross
+	Payroll.pay(b,roundi(gross*[0,0.10,0.08,0.07][rank]),rank)
+	b.batches[rank] = 0
+	war.dirty = true
+	return true
+
+func pickup_club(g,b,p,actor=null):
+	var i = base_for(g,true,p)
+	if i<0:
+		return false
+	if not close_to(p,door(i)):
+		if actor==null:
+			marker(door(i),"Collect at clubhouse")
+		else:
+			actor.errand = door(i)
+	elif actor==null and not request:
+		hint = "[B]  Collect clubhouse receipts"
+	else:
+		b.regional += ledger.clubs[i]
+		ledger.clubs[i] = 0
+		war.dirty = true
+	return true
+
+func officer_action(g,p):
+	if route_cash(g,wallet,p,war.fronts.territory(p)):
+		return true
+	var rank = war.org.player_rank
+	if not officer_duty:
+		return false
+	if rank==3 and pickup_club(g,wallet,p):
+		return true
+	if rank in [1,2,3]:
+		var nearest = null
+		var distance = INF
+		for n in war.roster:
+			if n.team!=g or not ready(n) or not accounts.has(n.title):
+				continue
+			var b = funds(n)
+			var amount = b.cash if rank==1 else b.batches[rank-1]
+			if amount<=0:
+				continue
+			if rank==3 and war.deployment.bases.get(region(g,b.get("origin",n.block)))=="Clubhouse":
+				continue
+			if not close_to(p,n.body.position):
+				var d = p.distance_to(n.body.position)
+				if d<distance:
+					nearest = n
+					distance = d
+				continue
+			hint = "[B]  Take receipts from "+n.title
+			if request:
+				Payroll.pay(b,roundi(amount*[0,0.12,0.10,0.08][rank]),rank-1)
+				if rank==1:
+					b.cash = 0
+				else:
+					b.batches[rank-1] = 0
+				wallet.origin = b.get("origin",n.block)
+				wallet.batches[rank] += amount
+				war.dirty = true
+			return true
+		if nearest!=null:
+			marker(nearest.body.position,"Collect from "+nearest.title)
+			return true
+	return false
+
 func walk(n,dt):
 	if not n.has("errand") or not ready(n) or n.has("sidestep") or n.down>0:
 		return false
-	var path = n.path
+	n.detour = []
 	var here = n.body.position
-	var length = path.get_baked_length()
-	var offset = path.get_closest_offset(here)
-	var goal = path.get_closest_offset(n.errand)
-	var delta = wrapf(goal-offset,-length*0.5,length*0.5)
-	var step = clampf(delta,-4*dt,4*dt)
-	n.offset = fposmod(offset+step,length)
-	var point = path.sample_baked(n.offset)
-	if point.distance_to(here)>0.02:
-		var dir = point-here
+	var path = routes.get(n.title,[])
+	if path.is_empty() or path.back().distance_to(n.errand)>4:
+		path = war.fronts.nav.path(here,n.errand)
+		routes[n.title] = path
+	if path.is_empty():
+		return false
+	var dir = path[0]-here
+	if dir.length()>0.01:
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
-		n.body.position = here.move_toward(point,4*dt)
+	n.body.position = here.move_toward(path[0],4*dt)
+	if n.body.position.distance_to(path[0])<0.05:
+		path.pop_front()
+	n.offset = n.path.get_closest_offset(n.body.position)
 	return true
 
 func work():
-	# Patrols share physical street locations with the player. Every
-	# handoff requires proximity, even if the courier changed rank.
 	for n in war.roster:
+		if not n.has("errand"):
+			routes.erase(n.title)
 		n.erase("errand")
-		if not ready(n) or guards.has(n.title):
-			continue
-		var i = n.block
-		if not factories.has(i) or city.gang(i)!=n.team:
+		if not ready(n) or guards.has(n.title) or city.gang(n.block)!=n.team:
 			continue
 		var p = n.body.position
-		var bag = funds(n)
-		var f = factories[i]
-		if n.rank==0 and runners.has(n.title) and war.fronts.inside(p,i):
-			var door = entrance(i,f.id)
-			if bag.goods==0 and bag.cash==0:
-				if p.distance_to(door)<5:
-					collect(f,bag)
+		var b = funds(n)
+		var g = n.team
+		if route_cash(g,b,p,n.block,n):
+			continue
+		if (n.rank==3 or (n.rank==4 and n in workers_by_rank.get(g*10+3,[]))) and pickup_club(g,b,p,n):
+			continue
+		if n.rank==0 and b.goods+b.cash==0 and (runners.has(n.title) or not war.deployment.bases.has(n.block)):
+			var i = factory_for(g,p)
+			if i>=0 and factories[i].stock>0:
+				var goal = entrance(i,factories[i].id)
+				if close_to(p,goal):
+					collect(factories[i],b)
 				else:
-					n.errand = door
-			if bag.goods>0 and bag.cash<3*PRICE:
-				var buyer = customer(i,p,INF)
-				if buyer!=null:
-					if p.distance_to(buyer.body.position)<=4.5:
-						sell(buyer,bag)
-					else:
-						n.errand = buyer.body.position
-		if bag.cash>0 and (bag.goods==0 or bag.cash>=3*PRICE or not n.has("errand")):
-			var collector = nearest_member(n.team,1,p,INF)
-			if collector!=null and collector!=n:
-				if collector.body.position.distance_to(p)<=5:
-					deliver(bag,collector)
+					n.errand = goal
+		if b.goods>0 and b.cash<3*PRICE and (b.cash==0 or region(g,n.block)==region(g,b.origin)):
+			var buyer = customer(n.block,p,INF)
+			if buyer==null:
+				for i in city.CITY.blocks[n.block].adj:
+					if city.gang(i)==g and not war.fronts.battles.has(i) and (b.cash==0 or region(g,i)==region(g,b.origin)):
+						buyer = customer(i,p,INF)
+						if buyer!=null:
+							break
+			if buyer!=null:
+				if close_to(p,buyer.body.position):
+					sell(buyer,b)
+				else:
+					n.errand = buyer.body.position
+					continue
+		if b.cash>0:
+			var collector = nearest_member(g,1,p,INF,n,b.get("origin",n.block))
+			if collector!=null:
+				if close_to(p,collector.body.position):
+					deliver(b,collector)
 				else:
 					n.errand = collector.body.position
-		for rank in [3,2,1]:
-			var gross = bag.batches[rank]
-			if gross<=0:
-				continue
-			if rank==3:
-				var hq = entrance(i,war.projects.sites[i].building)
-				if p.distance_to(hq)>5:
-					n.errand = hq
-					continue
-				settle(n.team,i,gross)
-			else:
-				var receiver = nearest_member(n.team,rank+1,p,INF)
-				if receiver==null or receiver==n:
-					continue
-				if receiver.body.position.distance_to(p)>5:
-					n.errand = receiver.body.position
-					continue
-				funds(receiver).batches[rank+1] += gross
-			bag.earned += roundi(gross*[0,0.10,0.08,0.07][rank])
-			bag.batches[rank] = 0
-			war.dirty = true
+		if not n.has("errand") and p.distance_to(n.path.sample_baked(n.offset))>4:
+			n.errand = n.path.sample_baked(n.offset)
+
+func hiring(g,free):
+	var row = ledger.book(g)
+	var people = war.org.members(g)
+	var count = people.size()+int(g==war.org.team)
+	var ceiling = 2 if count<=15 else 3 if count<=30 else 4 if count<=60 else 6 if count<=120 else 8 if count<=250 else 10
+	var rep = war.respect if g==war.org.team else 0
+	for n in people:
+		rep += n.reputation
+	var prosperity = 0.0
+	if not ledger.history[g].is_empty():
+		var last = ledger.history[g].back()
+		prosperity = clampf(last[1]/maxi(1,count)/20.0,0,0.3)-last[6]*0.2/maxi(1,count)
+	var pace = clampf(0.58+prosperity+rep/float(maxi(count,1))/200.0,0.25,1.0)
+	# Each new cohort needs experienced members to supervise it.
+	pace *= 1.0 if count<=15 else 0.62 if count<=30 else 0.50 if count<=60 else 0.38
+	row.credit = minf(1.15,row.credit+ceiling*0.1*pace*clampf(free/5.0,0.45,1.0))
+	while not row.hired.is_empty() and row.hired[0]<=elapsed-60:
+		row.hired.pop_front()
+	if row.credit<1 or row.hired.size()>=ceiling:
+		return false
+	row.hired.append(elapsed)
+	row.credit -= 1
+	return true
 
 func tick(dt):
 	elapsed += dt
+	if elapsed>=ledger.due:
+		ledger.due += Payroll.PERIOD
+		for g in treasury:
+			ledger.close_period(self,g)
+		for name in customers.keys():
+			if customers[name]<=elapsed:
+				customers.erase(name)
 	for i in factories:
 		var f = factories[i]
-		if f.stock<100 and not war.fronts.battles.has(i):
-			var rate = clampf(city.geo.buildings[f.id].floor_area/600.0,0.2,2.0)
-			f.progress += dt*rate*war.influence.coverage(f.team)[i].percent/100.0
+		if f.stock<storage(f.id) and not war.fronts.battles.has(i):
+			var output = rate(f.id)
+			f.progress += dt*output*war.influence.coverage(f.team)[i].percent/100.0
 			var made = floori(f.progress)
-			f.stock = mini(100,f.stock+made)
+			made = mini(storage(f.id)-f.stock,made)
+			ledger.book(f.team).made += made
+			f.stock += made
 			f.progress -= made
 	if elapsed>=next_orders:
 		next_orders = elapsed+0.5
@@ -456,9 +709,14 @@ func draw():
 	var gold = Color("ffcd56")
 	var mint = Color("54e2ba")
 	war.plate(Vector2(16,84),226,77,mint)
-	war.caption(Vector2(28,105),"YOU   $%.2f      HQ   $%.2f" % [wallet.earned/100.0,treasury.get(war.org.team,0)/100.0],mint,13)
-	war.caption(Vector2(28,127),"Goods   %d / 10     Carrying   $%.2f" % [wallet.goods,wallet.cash/100.0],Color.WHITE,13)
-	war.caption(Vector2(28,149),"Pending  $%.2f" % (wallet.cash*0.0012)+("    V  Sell" if returning else "    V  Return" if wallet.cash else ""),gold,13)
+	war.caption(Vector2(28,105),"YOU   $%.2f      HQ   $%.2f" % [wallet.wealth/100.0,treasury.get(war.org.team,0)/100.0],mint,13)
+	war.caption(Vector2(28,127),"Goods   %d / 10     Carrying   $%.2f" % [wallet.goods,Payroll.carried(wallet)/100.0],Color.WHITE,13)
+	var toggle = ""
+	if wallet.cash:
+		toggle = "    V  Sell" if returning else "    V  Return"
+	elif war.org.player_rank in [1,2,3] and not wallet.goods and not Payroll.carried(wallet):
+		toggle = "    V  Sales" if officer_duty else "    V  Courier"
+	war.caption(Vector2(28,149),"Pending  $%.2f" % (Payroll.pending(wallet)/100.0)+toggle,gold,13)
 	if hint!="":
 		var p = Vector2((war.size.x-328)/2,war.size.y-134)
 		war.plate(p,328,32,gold)
@@ -467,3 +725,12 @@ func draw():
 		var pos = city.camera.unproject_position(destination)
 		pos = pos.clamp(Vector2(20,24),war.size-Vector2(20,52))
 		war.draw_arc(pos,10,0,TAU,24,gold,2,true)
+
+func depart(n):
+	routes.erase(n.title)
+	guards.erase(n.title)
+	if accounts.has(n.title):
+		var b = accounts[n.title]
+		ledger.drop(b)
+		ledger.losses += b.wealth
+		accounts.erase(n.title)
