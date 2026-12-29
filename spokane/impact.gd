@@ -83,7 +83,7 @@ func piece(root,p,dims,tint,mass):
 	view.mesh.size = dims
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.roughness = 0.81
 	view.mesh.material = mat
 	rb.add_child(view)
 	root.add_child(rb)

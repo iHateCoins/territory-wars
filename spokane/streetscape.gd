@@ -7,22 +7,45 @@ var lamps := 0
 var rng := RandomNumberGenerator.new()
 
 func lighting(world):
+	var forward_plus = RenderingServer.get_current_rendering_method() == "forward_plus"
 	var sky := Environment.new()
 	sky.background_mode = Environment.BG_COLOR
-	sky.background_color = Color("657480")
+	sky.background_color = Color("74899a")
 	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	sky.ambient_light_color = Color("d4e2ff")
-	sky.ambient_light_energy = 0.64
+	# Keep team colors legible in the shade of the taller blocks.
+	sky.ambient_light_color = Color("bedaff")
+	sky.ambient_light_energy = 0.58
+	if forward_plus:
+		world.get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		sky.tonemap_mode = Environment.TONE_MAPPER_ACES
+		sky.tonemap_exposure = 1.05
+		sky.ssao_enabled = true
+		sky.ssao_radius = 1.25
+		sky.ssao_intensity = 1.55
+		sky.ssao_power = 1.35
+		sky.ssao_detail = 0.45
+		sky.glow_enabled = true
+		sky.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		sky.glow_hdr_threshold = 1.25
+		sky.glow_intensity = 0.38
 	world.camera.environment = sky
+
 	var sun := DirectionalLight3D.new()
 	sun.name = "AfternoonSun"
-	sun.light_color = Color("ffe8c8")
-	sun.light_energy = 1.05
-	sun.rotation_degrees = Vector3(-48,-38,0)
+	sun.light_color = Color("ffdfb3")
+	sun.light_energy = 1.85 if forward_plus else 1.18
+	sun.rotation_degrees = Vector3(-37,-38,0)
 	sun.shadow_enabled = true
+	# The street is roughly 34–95 m from the camera over the zoom range.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 165
+	sun.directional_shadow_split_1 = 0.22
+	sun.directional_shadow_split_2 = 0.39
+	sun.directional_shadow_split_3 = 0.66
 	sun.directional_shadow_blend_splits = true
-	sun.shadow_normal_bias = 0.8
+	sun.shadow_normal_bias = 0.65
+	sun.shadow_bias = 0.025
+	sun.shadow_blur = 1.2
 	world.add_child(sun)
 
 # Decorative geometry never enters the physics mesh.

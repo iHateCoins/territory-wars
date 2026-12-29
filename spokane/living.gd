@@ -50,8 +50,11 @@ func box(st,center,size,color):
 	var corners := []
 	for i in 8:
 		corners.append(Vector3(b.x if i&1 else a.x,b.y if i&2 else a.y,b.z if i&4 else a.z))
-	for face in [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]]:
-		st.set_color(color if face[0]==2 else color.darkened(0.23))
+	# Clockwise faces viewed from outside, with a hard edge at each corner.
+	for face in [[0,1,3,2],[4,6,7,5],[0,2,6,4],[1,5,7,3],[0,4,5,1],[2,3,7,6]]:
+		var origin = corners[face[0]]
+		st.set_normal((corners[face[2]]-origin).cross(corners[face[1]]-origin).normalized())
+		st.set_color(color)
 		for idx in [0,1,2,0,2,3]:
 			st.add_vertex(corners[face[idx]])
 
@@ -76,8 +79,8 @@ func appearance_mesh(car,paint,member=false):
 			box(st,Vector3(0,2.21,0),Vector3(0.61,0.24,0.87 if member else 0.57),paint if member else Color("392d2a"))
 		var mesh = st.commit()
 		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.roughness = 0.37 if car else 0.81
+		mat.vertex_color_is_srgb = true
 		mat.vertex_color_use_as_albedo = true
 		mesh.surface_set_material(0,mat)
 		models[key] = mesh

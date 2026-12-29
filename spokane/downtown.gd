@@ -16,6 +16,9 @@ var legs := []
 var decor = preload("streetscape.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
+# Custom shaders read vertex colors directly. Match StandardMaterial3D's
+# albedo color space in both the opaque and see-through building passes.
+var linear_palette := RenderingServer.get_current_rendering_method() != "gl_compatibility"
 var batch := SurfaceTool.new()
 var ranks = preload("rank_stars.gd").new()
 var hud := Label.new()
@@ -51,7 +54,7 @@ func polygon(points):
 func tri(a,b,c,color):
 	var normal = (b-a).cross(c-a).normalized()
 	batch.set_normal(normal if normal!=Vector3.ZERO else Vector3.UP)
-	batch.set_color(color)
+	batch.set_color(color.srgb_to_linear() if linear_palette else color)
 	for point in [a,b,c]:
 		batch.add_vertex(point)
 
@@ -71,6 +74,17 @@ func finish_batch(solid=false,architecture=true):
 			buildings_mat.shader = preload("district.gdshader")
 			buildings_mat.set_shader_parameter("architecture",true)
 		mesh_node.material_override = buildings_mat
+		# Camera occlusion removes triangles from the visible pass. Keep
+		# shadows stable with the same geometry and no fade shader.
+		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var caster := MeshInstance3D.new()
+		caster.name = "StaticCaster"
+		caster.mesh = mesh_node.mesh
+		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		var depth := StandardMaterial3D.new()
+		depth.cull_mode = BaseMaterial3D.CULL_DISABLED
+		caster.material_override = depth
+		mesh_node.add_child(caster)
 	else:
 		var paving := ShaderMaterial.new()
 		paving.shader = preload("district.gdshader")
@@ -104,8 +118,7 @@ func buildings():
 		for j in poly.size():
 			var a = v(poly[j])
 			var b = v(poly[j-1])
-			var axis = (b-a).normalized()
-			quad(a,b,b+up,a+up,brick.darkened(abs(axis.z)*0.23))
+			quad(a,b,b+up,a+up,brick)
 			strip(a+up+Vector3.UP*0.04,b+up+Vector3.UP*0.04,0.55,Color("c3b6a4"))
 	finish_batch(true)
 	# Windows are decorative and excluded from collision.
@@ -125,6 +138,7 @@ func buildings():
 			var normal = outward*0.055
 			if a.distance_to(b)>12:
 				decor.frontage(self,a,b,outward,style+j)
+			# UV.x remains the footprint ID. UV.y 2 and 3 mark glass and lit glass.
 			for k in range(1,int(a.distance_to(b))-2,4):
 				for level in floors:
 					var base = a+axis*k+Vector3.UP*(level*3.1+0.8)
@@ -132,7 +146,10 @@ func buildings():
 						continue
 					var p = base+normal
 					var q = p+axis*1.8
-					quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if (j+k+level)%7==0 else Color("263641"))
+					var lit = (j+k+level)%7==0
+					batch.set_uv(Vector2(id,3 if lit else 2))
+					quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if lit else Color("344e60"))
+			batch.set_uv(Vector2(id,1))
 	finish_batch()
 	occlusion.setup(buildings_mat)
 
@@ -142,7 +159,7 @@ func part(pos,size,color):
 	box.size = size
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.roughness = 0.81
 	box.material = mat
 	part_node.mesh = box
 	model.add_child(part_node)
@@ -285,6 +302,16 @@ func _input(event):
 			war.start.request = true
 		if event.keycode == KEY_G and not chart.visible:
 			war.recruit = true
+		if event.keycode == KEY_F10:
+			var env = camera.environment
+			if RenderingServer.get_current_rendering_method() == "forward_plus":
+				env.ssao_enabled = not env.ssao_enabled
+				env.glow_enabled = env.ssao_enabled
+				life.say("Ambient occlusion and glow " + ("on" if env.ssao_enabled else "off"))
+			else:
+				life.say("Ambient occlusion and glow require Forward+")
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode==KEY_F1:
 			hud.visible = not hud.visible
 		if event.keycode == KEY_F2:
