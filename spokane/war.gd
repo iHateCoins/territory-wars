@@ -446,7 +446,7 @@ func advance_shots(delta):
 				if shot.team==org.team or not fronts.on_foot():
 					continue
 			elif not person.member:
-				if not shot.personal or not person.body.visible:
+				if not person.body.visible:
 					continue
 			elif person.team==shot.team or not fronts.standing(person):
 				continue
@@ -466,7 +466,7 @@ func advance_shots(delta):
 		if best<INF:
 			flashes.append([start+shot.dir*best,Color("fff7dc"),0.12])
 			if victim!=null and not victim.member:
-				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot.personal)
 			else:
 				if shot.personal and victim!=null:
 					fronts.provoke(victim)

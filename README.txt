@@ -215,8 +215,10 @@ are upper left, rank and territory upper right. F3 shows diagnostics.
 
 Player, crew and rival rounds travel at 46 m/s initially. They slow
 down in flight and expire after 1.55 s. Aim ahead of moving targets.
-Moving vehicles and buildings provide cover. Your shots can kill civilians.
+Vehicles and buildings provide cover. Pedestrians intercept player, crew
+and rival shots alike. Even a fatal hit stops the round.
 Each civilian killed by your shots or your car costs 15 reputation.
+NPC crossfire counts toward civilian losses without costing you reputation.
 
 Vehicles transfer momentum and rotate on offset impacts. Traffic tries
 to rejoin its route after a slide. Normal traffic still uses scripted

@@ -86,4 +86,33 @@ func run():
 	war.shoot()
 	war.advance_shots(0.4)
 	verify(near.hp==40 and war.shots.is_empty(),"Parked car stops shot")
+	# The same civilian should intercept a round travelling either way.
+	var pop = scene.life.pop
+	var civ = pop.civilians[16][0]
+	civ.body.show()
+	civ.body.position = pos+Vector3.LEFT*4
+	near.body.position = pos+Vector3.LEFT*8
+	far.body.position = pos+Vector3.LEFT*12
+	war.fronts.reindex()
+	var reputation = war.respect
+	var losses = pop.civilian_losses
+	var health = war.hp
+	scene.aim = Vector3.LEFT
+	war.shoot()
+	war.advance_shots(0.3)
+	verify(civ.hp==10 and near.hp==40 and war.shots.is_empty(),"Pedestrian stops player round before rival")
+	civ.hp = 30
+	war.launch(pos,Vector3.LEFT,12,Color.WHITE,war.org.team)
+	war.advance_shots(0.3)
+	verify(civ.hp==18 and near.hp==40 and war.shots.is_empty(),"Pedestrian stops allied round before rival")
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	war.advance_shots(0.3)
+	verify(civ.hp==6 and war.hp==health and war.shots.is_empty(),"Pedestrian stops enemy round before player")
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	war.advance_shots(0.3)
+	verify(not civ.body.visible and civ in pop.pending and pop.civilian_losses==losses+1 and war.hp==health and war.respect==reputation,"Fatal NPC hit stops round and preserves player reputation")
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	war.advance_shots(0.3)
+	verify(war.hp==health-12,"Next shot clears the now empty lane")
 	quit(1 if failed else 0)
+

@@ -74,17 +74,20 @@ func refresh_civilian(n):
 	n.wait = 2
 	arrivals += 1
 
-func civilian_hit(n,amount,impulse):
+func civilian_hit(n,amount,impulse,personal=true):
 	if not n.body.visible or n.member:
 		return
 	n.hp -= amount
 	if n.hp>0:
 		return
 	war.city.impact.ragdoll(n.body.position,n.coat,impulse,6)
-	war.respect -= CIVILIAN_PENALTY
 	civilian_losses += 1
-	war.org.record(n.title+" killed on #%d. Reputation −%d." % [n.block+1,CIVILIAN_PENALTY])
-	life.say("Civilian killed   •   −%d reputation" % CIVILIAN_PENALTY)
+	if personal:
+		war.respect -= CIVILIAN_PENALTY
+		war.org.record(n.title+" killed on #%d. Reputation −%d." % [n.block+1,CIVILIAN_PENALTY])
+		life.say("Civilian killed   •   −%d reputation" % CIVILIAN_PENALTY)
+	else:
+		war.org.record(n.title+" killed in crossfire on #%d." % [n.block+1])
 	refresh_civilian(n)
 	war.dirty = true
 
