@@ -6,7 +6,7 @@ This is the design reference for the setting, terminology and Syndicate rules. I
 
 Fifty years after the AGI Coup, Syndicates are fighting over who gets to run the next block. Whoever wins pays Novapic.
 
-The cities follow real streets and building footprints from OpenStreetMap. The world had already gone cyberpunk when the bombs fell. A street can still have a prewar augmentation clinic, trees growing through its parking lot and a working corporate terminal collecting Tokens for the rights to the property.
+The cities follow real streets and building footprints from OpenStreetMap. The world had already gone cyberpunk when the bombs fell. Most of the city has been rebuilt. An autonomous Novapic drone passes over a busy augmentation clinic. Next door, weeds grow through the cracked pavement of an abandoned parking lot.
 
 The weapons of the Coup left little persistent radioactive contamination. People have rebuilt enough to care about jobs, status, money and who controls their neighborhood. Some people are born with enhanced genetic traits. Anyone who can afford cybernetics can acquire them.
 
@@ -315,6 +315,15 @@ Syndicates can collect protection payments from businesses within their territor
 | BlockWatch | News and territorial reporting | `nnn.blockwatch.com` |
 | PreOwned | Used equipment and salvage | `nnn.preowned.com` |
 | LifeLine | Insurance | `nnn.lifeline.com` |
+
+## Environmental storytelling
+
+- **Architecture.** Rebuilt, functioning neighborhoods dominate the city. Ruins are occasional reminders of the AGI Coup.
+- **Vegetation.** Use moderate overgrowth, cracked pavement and plants reclaiming abandoned properties.
+- **Territory.** Map colors alone show which Syndicate controls each block. When ownership changes, street decorations and lighting stay the same.
+- **Novapic.** Corporate advertisements and autonomous surveillance drones are its visible presence on the streets.
+- **History.** Tell the story through the surroundings alone. A faded pre-Coup `www.` address beneath a new `nnn.` shop sign shows the transition to NeoNovaNet. There are no collectible history documents or interactive lore terminals.
+- **Atmosphere.** Weather and lighting remain static. There is no day/night cycle or seasonal change.
 
 ## Developer knowledge — spoilers
 
