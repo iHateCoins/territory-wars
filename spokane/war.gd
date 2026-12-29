@@ -358,6 +358,8 @@ func follow(delta):
 			body.position = pos
 			n.formation_in = 0.0
 			continue
+		if n.has("sidestep"):
+			continue
 		n.formation_in = n.get("formation_in",0.0)-delta
 		var target_area = fronts.territory(n.get("goal",pos))
 		var unsafe = target_area>=0 and city.gang(target_area)!=org.team and not fronts.inside(pos,target_area)
@@ -385,12 +387,12 @@ func clear_line(a,b,driver=false):
 	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,exclude)
 	return city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
-func launch(origin,direction,power,color,team,personal=false):
+func launch(origin,direction,power,color,team,personal=false,shooter=null):
 	if direction.length_squared()<0.00001:
 		return
 	flashes.append([origin+direction.normalized()*0.95,color,0.065])
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
-		"damage":power,"color":color,"team":team,"personal":personal})
+		"damage":power,"color":color,"team":team,"personal":personal,"shooter":shooter})
 
 func damage(victim,power,impulse):
 	if victim==null:
@@ -466,7 +468,7 @@ func advance_shots(delta):
 		if best<INF:
 			flashes.append([start+shot.dir*best,Color("fff7dc"),0.12])
 			if victim!=null and not victim.member:
-				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot.personal)
+				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot.personal,shot.shooter)
 			else:
 				if shot.personal and victim!=null:
 					fronts.provoke(victim)

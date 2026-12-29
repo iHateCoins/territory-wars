@@ -365,7 +365,7 @@ func player_push():
 		start(src,i,true)
 
 func move_unit(n,delta):
-	if not standing(n) or n.route.is_empty():
+	if not standing(n) or n.has("sidestep") or n.route.is_empty():
 		return
 	var p = n.body.position
 	var dest = n.route[0]
@@ -389,6 +389,8 @@ func resolve(f,taken):
 	for n in f.units:
 		if not war.org.active(n):
 			continue
+		if n.team==winner and f.entered and n not in war.squad:
+			n.reputation += 10
 		stand_down(n)
 		if taken and n.team==winner and inside(n.body.position,i):
 			war.patrol(n,i)
@@ -593,11 +595,66 @@ func trespass():
 func scan():
 	# Local trespass and assigned fights have separate target lists.
 	war.rivals.clear()
+	reindex()
 	trespass()
 	for f in battles.values():
 		engage(f.units,war.org.team in [f.attack,f.owner])
 	for team in incidents:
 		engage(incidents[team].units,true)
+
+# A little wider than the 0.7 m physical hit radius. Check the finite
+# segment so a bystander beyond the intended target cannot block a shot.
+func civilian_in_way(origin,target,people):
+	var ray = target-origin
+	var length = ray.length()
+	if length<0.001:
+		return true
+	var dir = ray/length
+	for person in people:
+		if person.member or not person.body.visible:
+			continue
+		var delta = person.body.position-origin
+		var along = delta.dot(dir)
+		if along>=length or along< -0.7:
+			continue
+		var margin = 0.82+maxf(0,along)*0.014
+		if delta.distance_squared_to(dir*maxf(0,along))<margin*margin:
+			return true
+	return false
+
+func find_angle(n,target,people):
+	if n.has("sidestep") or n.role=="transfer":
+		return
+	var origin = n.body.position
+	var area = territory(origin)
+	var side = (target-origin).cross(Vector3.UP).normalized()
+	if n.slot%2:
+		side = -side
+	# At close spacing a lateral step alone may never clear the bystander.
+	var forward = (target-origin).normalized()*minf(5.0,origin.distance_to(target)*0.65)
+	for offset in [side*1.8,-side*1.8,side*3.6,-side*3.6,side*5.4,-side*5.4,
+			forward+side*3.6,forward-side*3.6,forward+side*5.4,forward-side*5.4]:
+		var dest = origin+offset
+		if territory(dest)!=area or dest.distance_squared_to(target)>=SIGHT*SIGHT:
+			continue
+		if n.role=="crew" and dest.distance_to(city.player.position)>7:
+			continue
+		if not war.clear_line(origin,dest) or not war.clear_line(dest,target,target==city.player.position):
+			continue
+		if civilian_in_way(dest,target,people) or civilian_in_way(origin,dest,people):
+			continue
+		n.sidestep = dest
+		n.safe_in = 1.5
+		return
+
+func step_aside(n,dt):
+	var p = n.body.position
+	if not standing(n) or n.role=="transfer" or not war.clear_line(p,n.sidestep):
+		n.erase("sidestep")
+		return
+	n.body.position = p.move_toward(n.sidestep,dt*5.0)
+	if n.body.position.is_equal_approx(n.sidestep):
+		n.erase("sidestep")
 
 func engage(units,involved,personal=false):
 	var fighters = units if personal else units.filter(func(n):return standing(n) and n.role in ["assault","defend","respond"])
@@ -612,27 +669,43 @@ func engage(units,involved,personal=false):
 			war.rivals.append(n)
 		if n.timer>0:
 			continue
-		var distance = SIGHT*SIGHT
-		var aim = null
-		if involved and n.team!=war.org.team and (on_foot() or war.life.riding!=null) and origin.distance_squared_to(pos)<distance and war.clear_line(origin,pos,true):
-			aim = pos
-			distance = origin.distance_squared_to(pos)
-			alerted = maxf(alerted,4)
+		var choices = []
+		if involved and n.team!=war.org.team and (on_foot() or war.life.riding!=null) and origin.distance_squared_to(pos)<SIGHT*SIGHT:
+			choices.append(pos)
 		for other in fighters:
-			if other.team==n.team or not standing(other):
-				continue
-			var d = origin.distance_squared_to(other.body.position)
-			if d<distance and war.clear_line(origin,other.body.position):
-				aim = other.body.position
-				distance = d
-		if aim==null:
+			if other.team!=n.team and standing(other) and origin.distance_squared_to(other.body.position)<SIGHT*SIGHT:
+				choices.append(other.body.position)
+		if choices.is_empty():
 			continue
+		choices.sort_custom(func(a,b):return origin.distance_squared_to(a)<origin.distance_squared_to(b))
+		var aim = null
+		var blocked = null
+		var people = []
+		for target in choices:
+			if not war.clear_line(origin,target,target==pos):
+				continue
+			if not n.reckless:
+				if people.is_empty():
+					people = candidates(origin,SIGHT+7)
+				if civilian_in_way(origin,target,people):
+					if blocked==null:
+						blocked = target
+					continue
+			aim = target
+			break
+		if aim==null:
+			if blocked!=null:
+				find_angle(n,blocked,people)
+			continue
+		n.erase("sidestep")
+		if aim==pos:
+			alerted = maxf(alerted,4)
 		var dir = aim-origin
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
 		n.safe_in = 4.0
 		n.timer = 0.95 if n.role=="crew" else 1.3
 		n.wait = 0.6
-		war.launch(origin,dir,12,city.COLORS[n.team],n.team)
+		war.launch(origin,dir,12,city.COLORS[n.team],n.team,false,n)
 
 func select_focus():
 	focus = -1
@@ -655,6 +728,8 @@ func tick(delta):
 	for g in losses:
 		losses[g] = maxf(0,losses[g]-delta*0.2)
 	for npc in war.roster:
+		if npc.has("sidestep"):
+			step_aside(npc,delta)
 		npc.timer -= delta
 		if npc.get("safe_in",0.0)>0:
 			npc.safe_in -= delta

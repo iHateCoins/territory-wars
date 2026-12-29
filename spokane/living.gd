@@ -290,7 +290,7 @@ func tick(delta,x,z):
 		if d<5.6 and (nearest==null or (npc.member and not nearest.member) or (npc.member==nearest.member and d<distance)) and (not npc.member or npc.team==world.war.org.team):
 			nearest = npc
 			distance = d
-		if npc.anchor or (d<5.6 and riding==null):
+		if npc.has("sidestep") or npc.anchor or (d<5.6 and riding==null):
 			continue
 		npc.wait -= dt
 		if npc.wait>0:

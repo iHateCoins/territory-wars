@@ -74,7 +74,7 @@ func refresh_civilian(n):
 	n.wait = 2
 	arrivals += 1
 
-func civilian_hit(n,amount,impulse,personal=true):
+func civilian_hit(n,amount,impulse,personal=true,shooter=null):
 	if not n.body.visible or n.member:
 		return
 	n.hp -= amount
@@ -86,6 +86,9 @@ func civilian_hit(n,amount,impulse,personal=true):
 		war.respect -= CIVILIAN_PENALTY
 		war.org.record(n.title+" killed on #%d. Reputation −%d." % [n.block+1,CIVILIAN_PENALTY])
 		life.say("Civilian killed   •   −%d reputation" % CIVILIAN_PENALTY)
+	elif shooter!=null:
+		shooter.reputation -= CIVILIAN_PENALTY
+		war.org.record("%s killed civilian %s. Reputation −%d." % [shooter.title,n.title,CIVILIAN_PENALTY],shooter)
 	else:
 		war.org.record(n.title+" killed in crossfire on #%d." % [n.block+1])
 	refresh_civilian(n)
@@ -94,7 +97,7 @@ func civilian_hit(n,amount,impulse,personal=true):
 func record_departure(old):
 	old.body = dead_view
 	old.role = "dead" if old.hp<=0 else "retired"
-	archive.push_front({"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
+	archive.push_front({"reputation":old.reputation,"reckless":old.reckless,"title":old.title,"rank":old.rank,"team":old.team,"history":old.history,"role":old.role,
 		"block":old.block,"home_id":old.home_id,"friend":old.friend,"loyalty":old.loyalty,"leadership":old.leadership,"ambition":old.ambition,
 		"grudge":old.grudge,"wins":old.wins,"trust":old.trust})
 
@@ -127,6 +130,7 @@ func replace_member(old,g,block,delay=TRAINING):
 	n.served = false
 	n.met = false
 	n.wins = 0
+	war.org.start_reputation(n)
 	n.anchor = false
 	n.wait = 0
 	n.detour = []

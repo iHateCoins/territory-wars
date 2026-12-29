@@ -220,6 +220,16 @@ and rival shots alike. Even a fatal hit stops the round.
 Each civilian killed by your shots or your car costs 15 reputation.
 NPC crossfire counts toward civilian losses without costing you reputation.
 
+M7.3.3 • Fire discipline
+Most allies and rivals check the shot path for pedestrians before firing.
+They can choose a clear secondary target, shift sideways or diagonally
+within the same area, or hold fire and reassess. Movement after launch
+can still put a civilian in the line of fire. A small minority (4% target)
+are reckless and disregard pedestrian risk. Their bullets still stop on hit.
+H shows personal reputation and fire discipline. Winning battle participants
+earn 10 reputation and the shooter loses 15 for a civilian death.
+Reputation modifies promotion odds. New recruits start at zero.
+
 Vehicles transfer momentum and rotate on offset impacts. Traffic tries
 to rejoin its route after a slide. Normal traffic still uses scripted
 routes. Impacts above 2.8 m/s knock people down. Allies recover.
@@ -321,6 +331,7 @@ godot --headless -s spokane/check_war.gd
 godot --headless --fixed-fps 60 -s spokane/check_sweep.gd
 godot --headless --fixed-fps 60 -s spokane/check_borders.gd
 godot --headless -s spokane/check_aim.gd
+godot --headless -s spokane/check_discipline.gd
 godot --headless -s spokane/check_org.gd
 godot --headless -s spokane/check_population.gd
 godot --headless --fixed-fps 60 -s spokane/check_response.gd

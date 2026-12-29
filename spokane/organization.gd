@@ -26,11 +26,23 @@ func setup(controller):
 		npc.leadership = 20+(i*43+17)%81
 		npc.trust = 0
 		npc.wins = 0
+		start_reputation(npc)
 		npc.history = ["Joined "+city.GANGS[npc.team]+" on #%d." % (npc.block+1)]
 		npc.friend = war.roster[(i ^ 1)%war.roster.size()].title
 		npc.grudge = ""
 	for g in 3:
 		fill(g,false)
+
+const RECKLESS_PERCENT = 4
+
+func start_reputation(npc):
+	npc.reputation = 0
+	npc.reckless = npc.title.hash()%100<RECKLESS_PERCENT
+	npc.erase("sidestep")
+
+func promotion_weight(n):
+	var base = 0.5+(n.leadership*3+n.loyalty+n.ambition+n.wins*15)/180.0
+	return base*clampf(1.0+n.reputation/100.0,0.25,2.0)
 
 func record(line,npc=null):
 	events.push_front(line)
@@ -96,7 +108,7 @@ func fill(g,announce=true,allocation=-1,roster=null):
 			for n in eligible:
 				if n.rank!=top:
 					continue
-				var weight = 0.5+(n.leadership*3+n.loyalty+n.ambition+n.wins*15)/180.0
+				var weight = promotion_weight(n)
 				total += weight
 				if not announce:
 					winner = n
@@ -159,6 +171,7 @@ func death(npc,block):
 func won(i):
 	for npc in war.squad:
 		npc.wins += 1
+		npc.reputation += 10
 		bond(npc,"Fought beside you on #%d." % (i+1))
 	war.respect += 10
 
@@ -282,7 +295,7 @@ func completed():
 func pack():
 	var people = {}
 	for npc in war.roster:
-		people[npc.title] = {"team":npc.team,"rank":npc.rank,"leadership":npc.leadership,"ambition":npc.ambition,"trust":npc.trust,"wins":npc.wins,
+		people[npc.title] = {"reputation":npc.reputation,"reckless":npc.reckless,"team":npc.team,"rank":npc.rank,"leadership":npc.leadership,"ambition":npc.ambition,"trust":npc.trust,"wins":npc.wins,
 			"loyalty":npc.loyalty,"history":npc.history,"grudge":npc.grudge,"met":npc.met,"served":npc.get("served",false)}
 	return {"rank":player_rank,"team":team,"home":home,"names":city.GANGS,"people":people,"events":events,
 		"conflicts":conflicts,"grievances":grievances,"next_split":next_split}
@@ -304,6 +317,8 @@ func unpack(data):
 			npc.rank = 0
 			continue
 		var saved = data.people[npc.title]
+		npc.reputation = int(saved.get("reputation",0))
+		npc.reckless = saved.get("reckless",npc.title.hash()%100<RECKLESS_PERCENT)
 		npc.leadership = int(saved.get("leadership",npc.leadership))
 		npc.ambition = int(saved.get("ambition",npc.ambition))
 		for key in ["team","rank","trust","wins","loyalty"]:
