@@ -232,6 +232,24 @@ When the player character dies, the player takes control of a pedestrian newly r
 
 All possessions carried at death become lootable, including equipped items and carried Tokens. Banked wealth and property pass through inheritance rules. Who inherits remains open.
 
+## Vehicles
+
+The vehicle roster is limited to four classes.
+
+| Class | Primary role |
+| --- | --- |
+| Sedan | Everyday transportation |
+| Van | Cargo and bulk distribution |
+| Luxury | Wealth and prestige |
+| Armored | Combat and protection |
+
+The fleet includes combustion engines, electric drives and advanced pre-Coup propulsion. Vehicles do not consume fuel during play.
+
+- **Ownership.** Individuals and Syndicates can own vehicles. Each vehicle has a persistent ownership record.
+- **Theft.** Stealing a vehicle affects reputation. Taking possession does not transfer registered ownership.
+- **Damage.** Damage persists until the vehicle is repaired.
+- **Storage.** Each vehicle has its own persistent inventory. Items stay with that vehicle when the driver leaves or switches vehicles.
+
 ## Developer knowledge — spoilers
 
 Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
