@@ -1,10 +1,10 @@
 # Territory Wars world bible
 
-This is the design reference for the setting, terminology and faction rules. It includes information that characters do not know. It describes the intended game world and makes no claims about which features are playable yet.
+This is the design reference for the setting, terminology and Syndicate rules. It includes information that characters do not know. It describes the intended game world and makes no claims about which features are playable yet.
 
 ## The streets in 2088
 
-Fifty years after the AGI Coup, crews are fighting over who gets to run the next block. Whoever wins pays Novapic.
+Fifty years after the AGI Coup, Syndicates are fighting over who gets to run the next block. Whoever wins pays Novapic.
 
 The cities follow real streets and building footprints from OpenStreetMap. The world had already gone cyberpunk when the bombs fell. A street can still have a prewar augmentation clinic, trees growing through its parking lot and a working corporate terminal collecting Tokens for the rights to the property.
 
@@ -37,11 +37,11 @@ The exact dates of the postwar transition remain open. The working dates are 203
 
 Novapic's responsibility for the Coup is common knowledge. Its wealth and control of essential services put meaningful accountability beyond the reach of the survivors. Other corporate states, national governments and independent territories exist. Novapic dwarfs them all.
 
-Novapic administers the territorial registry. A crew pays Novapic to register a neutral block or transfer a captured rival block into its name. If two crews trade the same block back and forth, Novapic gets paid every time. The corporation sits outside the competition between local gangs.
+Novapic administers the territorial registry. A Syndicate pays Novapic to register a neutral block or transfer a captured rival block into its name. If two Syndicates trade the same block back and forth, Novapic gets paid every time. The corporation sits outside the competition between local Syndicates.
 
 ### Money and communications
 
-- **Tokens** are the currency. The working display convention is Ŧ1,000 for a thousand Tokens, with TKN as the abbreviation. The initial gang treasury is Ŧ1,000 for playtesting.
+- **Tokens** are the currency. The working display convention is Ŧ1,000 for a thousand Tokens, with TKN as the abbreviation. The initial Syndicate treasury is Ŧ1,000 for playtesting.
 - **NeoNovaNet (NNN)** is the replacement network operated by Novapic. A typical address is `nnn.website.com`.
 - **The Old Net** is the abandoned original internet. A surviving `www.website.com` advertisement can quietly date a storefront to before the Coup.
 
@@ -49,8 +49,8 @@ Novapic administers the territorial registry. A crew pays Novapic to register a 
 
 | Meaning | Novapic wording |
 | --- | --- |
-| Gang registration | Organization Initialization |
-| Gang elimination | Account Deactivation |
+| Syndicate registration | Organization Initialization |
+| Syndicate elimination | Account Deactivation |
 | Transaction fees | Processing Costs |
 | Insufficient funds | Token Limit Reached |
 | Corporate regulations | Constitutional Guidelines |
@@ -59,24 +59,48 @@ Novapic administers the territorial registry. A crew pays Novapic to register a 
 
 Use ordinary language for expansion, territory limits, ownership disputes and world generation. Keep the AI references subtle.
 
-## Factions
+## Syndicates
 
-A new world generates local criminal organizations from handcrafted cultural archetypes. Their primary motivation is wealth. A crew's culture gives it a recognizable identity even when leadership changes.
+A new world generates local criminal Syndicates from handcrafted cultural archetypes. Their primary motivation is wealth. A Syndicate's culture gives it a recognizable identity even when leadership changes.
 
 | Decision | Design rule |
 | --- | --- |
-| Generation | Handcraft the archetypes. Generate individual gangs procedurally from them. |
-| Motivation | Criminal enterprise and the pursuit of wealth drive the gangs. |
-| Gameplay differences | Factions have permanent statistical bonuses and penalties. |
-| Leadership | Bosses influence behavior within the gang's established identity. A succession preserves the faction's identity and permanent modifiers. |
+| Generation | Handcraft the archetypes. Generate individual Syndicates procedurally from them. |
+| Motivation | Criminal enterprise and the pursuit of wealth drive the Syndicates. |
+| Gameplay differences | Syndicates have permanent statistical bonuses and penalties. |
+| Leadership | Executives influence behavior within the Syndicate's established identity. A succession preserves the Syndicate's identity and permanent modifiers. |
 
-For example, a new boss might gamble more of the treasury on expansion than the previous boss did. The crew keeps its existing bonuses and penalties.
+For example, a new Executive might gamble more of the treasury on expansion than the previous Executive did. The Syndicate keeps its existing bonuses and penalties.
 
-The player begins as a recruit. Each gang starts small on one block with separate buildings for its headquarters and factory. Its chain of command runs from recruit through soldier, lieutenant and captain to boss. It has to build its customer base and earn the Tokens to expand.
+### Structure and authority
+
+The player begins as a **Runner**. Each Syndicate starts on one block with separate buildings for its HQ and Factory. It must build a customer base and earn the Tokens to expand.
+
+| Rank, lowest first | Title | Insignia |
+| --- | --- | --- |
+| 1 | Runner | One gray star |
+| 2 | Enforcer | One gray star with a gold outline |
+| 3 | Lieutenant | One gold star |
+| 4 | Director | Two gold stars |
+| 5 | Executive | Three gold stars in a triangle |
+
+The three building names are **HQ** for central leadership, **Operations Center** for local influence and distribution, and **Factory** for production.
+
+The Executive has five powers.
+
+1. Set territorial expansion priorities.
+2. Set defensive staffing levels.
+3. Set the product price.
+4. Break a reputation tie between eligible candidates when a position opens. Without both a vacancy and a tie, the Executive has no discretionary promotion choice.
+5. Set rules for engaging civilians.
+
+### Leaving a Syndicate
+
+A departing member pays a separation fee and automatically becomes an enemy of the former Syndicate. Paying the fee does not prevent hostility. The fee amount and recipient remain open.
 
 ### Names, colors and emblems
 
-Choose a gang's name, primary color, secondary color and emblem independently of both archetypes. Every gang draws from the same identity pools. For example, the Chrome Jackals could be Dealers in one city and Enforcers in another.
+Choose a Syndicate's name, primary color, secondary color and emblem independently of both archetypes. Every Syndicate draws from the same identity pools. For example, the Chrome Jackals could be Dealers in one city and Enforcers in another.
 
 Combine words from shared naming pools. Where OpenStreetMap provides street or neighborhood names, use them as optional local references. The patterns below illustrate the approved direction. The vocabulary can change as we refine the generator.
 
@@ -88,15 +112,17 @@ Combine words from shared naming pools. Where OpenStreetMap provides street or n
 
 ### Archetype assignment
 
-Each gang has two distinct permanent archetypes. Apply the primary archetype's bonus and penalty at full strength and the secondary archetype's bonus and penalty at half strength. Five archetypes give 20 ordered pairs. Reversing the pair changes which effects receive full strength.
+Each Syndicate has two distinct permanent archetypes. Apply the primary archetype's bonus and penalty at full strength and the secondary archetype's bonus and penalty at half strength. Five archetypes give 20 ordered pairs. Reversing the pair changes which effects receive full strength.
 
 For example, using the provisional values below, Industrialists with Runners as their secondary get +20% factory production, −10% sales revenue, +7.5% movement speed and −5% maximum health.
 
-### Player-founded gangs
+### Player-founded Syndicates
 
-The player starts as a recruit and can later found a gang. The founder chooses the name, primary and secondary colors, emblem, both archetypes, founding headquarters and organizational policies. Player and NPC founders face the same costs, eligibility rules and mechanical restrictions.
+The player starts as a Runner and can later found a Syndicate. The founder chooses the name, primary and secondary colors, emblem, both archetypes, founding HQ and initial Executive policies. Player and NPC founders face the same costs, eligibility rules and mechanical restrictions.
 
 ### Initial archetype pool
+
+Runner and Enforcer are individual ranks. The Runners and Enforcers archetypes apply to a whole Syndicate regardless of rank.
 
 These five designs use mechanics present in the Ground Up simulation. The percentages are starting points for balancing. The modifiers themselves have yet to be implemented.
 
@@ -125,7 +151,7 @@ Keep these out of generation until both sides of the tradeoff work. Cybernetic a
 
 - Refine the shared naming pools, palette and emblem set.
 - Decide how overlapping modifiers combine and balance the provisional percentages.
-- Define the available organizational policies and which decisions a boss's personality can influence.
+- Define the settings for Executive policies and how personality guides NPC Executives within those limits.
 
 ## Developer knowledge — spoilers
 
