@@ -41,6 +41,9 @@ func run():
 	check(third.timer>0 and a.timer>0,"Rival intruders can fight each other")
 	third.body.position = third.path.sample_baked(third.offset)
 	w.shots.clear()
+	# Use peer patrols for the crew formation test.
+	a.rank = 0
+	b.rank = 0
 	w.enlist(a)
 	w.enlist(b)
 	a.body.position = road+Vector3.RIGHT*2.5
@@ -81,3 +84,4 @@ func run():
 	check(not ai.battles.has(ai.territory(player.position)),"Player respawn avoids contested home")
 	c.free()
 	quit(1 if failed else 0)
+

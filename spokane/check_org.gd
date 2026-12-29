@@ -46,6 +46,29 @@ func run():
 	verify(org.members(1)[0].rank==4 and org.members(1)[1].rank==3,"Cascading promotions")
 	var first = war.roster[32]
 	var second = war.roster[33]
+	var start = scene.player.position
+	var original = [first.body.position,second.body.position]
+	scene.player.position = Vector3(351,0,385)
+	first.body.position = scene.player.position+Vector3.RIGHT*0.1
+	second.body.position = scene.player.position+Vector3.RIGHT*0.2
+	first.rank = 1
+	second.rank = 0
+	war.enlist(first)
+	verify(war.squad.is_empty() and first.role=="patrol" and first.trust==0,"Recruit cannot enlist a Soldier")
+	verify(war.available()==second,"Closer officer does not hide eligible peer")
+	var correct = true
+	for rank in 5:
+		org.player_rank = rank
+		for candidate in 5:
+			first.rank = candidate
+			correct = correct and war.can_enlist(first)==(candidate<=rank)
+	verify(correct,"All 25 rank combinations")
+	scene.player.position = start
+	first.body.position = original[0]
+	second.body.position = original[1]
+	first.rank = 0
+	second.rank = 0
+	org.player_rank = 0
 	war.enlist(first)
 	war.enlist(second)
 	org.won(14)

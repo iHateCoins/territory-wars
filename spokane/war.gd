@@ -267,7 +267,7 @@ func border(i):
 	return false
 
 func can_enlist(npc):
-	if npc==null or npc.role!="patrol" or npc.team!=org.team or not fronts.standing(npc):
+	if npc==null or npc.role!="patrol" or npc.team!=org.team or npc.rank>org.player_rank or not fronts.standing(npc):
 		return false
 	var guards = 0
 	for other in roster:
@@ -283,10 +283,10 @@ func available():
 	for npc in roster:
 		if npc.team==org.team and npc.role=="patrol" and npc.down<=0:
 			var d = npc.body.position.distance_to(city.player.position)
-			if d<dist:
+			if d<dist and can_enlist(npc):
 				friend = npc
 				dist = d
-	return friend if can_enlist(friend) else null
+	return friend
 
 func enlist(npc):
 	if squad.size()>=2 or not can_enlist(npc):
@@ -600,8 +600,10 @@ func status():
 			var origin = Vector2(size.x*0.5-130,55 if size.x>=800 else 124)
 			draw_rect(Rect2(origin,Vector2(260,5)),Color("162334"))
 			draw_rect(Rect2(origin,Vector2(260*f.held/fronts.hold_time,5)),city.COLORS[f.attack])
-	elif life.riding==null and squad.size()<2 and available()!=null:
-		hint = "[G]   Recruit "+available().title
+	elif life.riding==null and squad.size()<2:
+		var candidate = available()
+		if candidate!=null:
+			hint = "[G]   Recruit "+candidate.title
 	if save_error:
 		hint = "Save failed — check user data folder"
 	if hint!="":

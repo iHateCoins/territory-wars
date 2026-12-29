@@ -264,7 +264,8 @@ Pedestrians have collision but route followers can clip scenery. Vehicles
 collide with buildings and cars. Heights and materials are invented.
 Street campaign
 Cars and walls provide cover.
-G recruits a nearby friendly member on foot. Up to two can follow you.
+G recruits the nearest eligible friendly patrol at your rank or below.
+Up to two can follow you. A later promotion does not dismiss a follower.
 Aim with the mouse and hold left click to shoot. Vehicles cannot capture.
 Cross the curb on foot to launch a push on an enemy border block.
 From #17, head east along 1st past #16 into #15 if it is still hostile.
