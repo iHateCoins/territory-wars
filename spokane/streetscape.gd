@@ -95,7 +95,7 @@ func roads(w):
 			junctions[point] = edges[point].keys()
 	pavement.build(w,self,edges)
 
-func rooftop(w,poly,h):
+func rooftop(w,poly,h,id):
 	var interiors = Geometry2D.offset_polygon(poly,-3.3)
 	if interiors.is_empty():
 		return
@@ -104,19 +104,26 @@ func rooftop(w,poly,h):
 	for point in shape:
 		bounds = bounds.expand(point)
 	var installed = []
-	for j in clampi(int(bounds.get_area()/425)+1,1,5):
+	var target = clampi(int(bounds.get_area()/215)+1,1,10)
+	for j in target*4:
+		if installed.size()>=target:
+			break
 		var point = bounds.position+Vector2(rng.randf(),rng.randf())*bounds.size
 		if not Geometry2D.is_point_in_polygon(point,shape):
 			continue
 		var crowded = false
 		for other in installed:
-			if other.distance_to(point)<4.5:
+			if other.distance_to(point)<4.95:
 				crowded = true
 				break
 		if crowded:
 			continue
 		installed.append(point)
 		var base = Vector3(point.x,h+0.01,point.y)
+		if installed.size()>1 and (id+installed.size())%3!=0:
+			w.facade.roof_module(w,id,base,id%3!=0)
+			continue
+		w.facade.tag(w,id,w.facade.METAL)
 		box(w,base,Vector3(3.6,0.23,2.35),Color("373f49"))
 		box(w,base+Vector3.UP*0.23,Vector3(3.3,0.96,2.05),Color("aeb6b3"))
 		for dx in [-0.78,0.78]:
@@ -127,13 +134,3 @@ func rooftop(w,poly,h):
 				w.tri(fan,fan+Vector3(cos(angle),0,sin(angle))*0.62,fan+Vector3(cos(next),0,sin(next))*0.62,Color("45505a"))
 			box(w,fan+Vector3.UP*0.018,Vector3(0.31,0.04,0.31),Color("818987"))
 		equipment += 1
-
-func frontage(w,a,b,outer,index):
-	var axis = (b-a).normalized()
-	var p = (a+b)*0.5+outer*0.09
-	var y = Vector3.UP
-	w.quad(p-axis,p+axis,p+axis+y*2.65,p-axis+y*2.65,Color("24303a"))
-	var top = p+y*2.8
-	var tint = [Color("38786f"),Color("bc583f"),Color("c39348"),Color("405477")][index%4]
-	w.quad(top-axis*2,top+axis*2,top+axis*2+outer*1.35-y*0.4,top-axis*2+outer*1.35-y*0.4,tint)
-

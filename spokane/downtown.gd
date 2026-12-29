@@ -13,6 +13,7 @@ var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var model := Node3D.new()
 var legs := []
+var facade = preload("facades.gd").new()
 var decor = preload("streetscape.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
@@ -72,7 +73,8 @@ func finish_batch(solid=false,architecture=true):
 	if architecture:
 		if buildings_mat.shader==null:
 			buildings_mat.shader = preload("district.gdshader")
-			buildings_mat.set_shader_parameter("architecture",true)
+			buildings_mat.set_shader_parameter("envelope",preload("envelope.webp"))
+			buildings_mat.set_shader_parameter("windows",preload("windows.webp"))
 		mesh_node.material_override = buildings_mat
 		# Camera occlusion removes triangles from the visible pass. Keep
 		# shadows stable with the same geometry and no fade shader.
@@ -107,51 +109,14 @@ func buildings():
 	var roofs = [Color("515f69"),Color("827e76"),Color("677677"),Color("59616b"),Color("796e63")]
 	decor.rng.seed = profile.seed ^ 2939
 	for id in CITY.buildings.size():
-		batch.set_uv(Vector2(id,0))
 		var poly = polygon(CITY.buildings[id])
-		var roof = roofs[decor.rng.randi_range(0,roofs.size()-1)]
-		var indices = Geometry2D.triangulate_polygon(poly)
-		var floors = geo.buildings[id].floors
-		var up = Vector3.UP*(floors*3.1)
-		occlusion.register(poly,up.y)
-		var brick = [Color("ad6b57"),Color("b4a08a"),Color("717d89"),Color("8e5645")][geo.buildings[id].style]
-		for j in range(0,indices.size(),3):
-			tri(v(poly[indices[j]])+up,v(poly[indices[j+1]])+up,v(poly[indices[j+2]])+up,roof)
-		for j in poly.size():
-			var a = v(poly[j])
-			var b = v(poly[j-1])
-			quad(a,b,b+up,a+up,brick)
-			strip(a+up+Vector3.UP*0.04,b+up+Vector3.UP*0.04,0.55,Color("c3b6a4"))
+		var info = geo.buildings[id]
+		occlusion.register(poly,info.floors*3.1)
+		facade.shell(self,id,poly,info,roofs[decor.rng.randi_range(0,roofs.size()-1)])
 	finish_batch(true)
-	# Windows are decorative and excluded from collision.
+	# All facade and rooftop details share one visual-only mesh.
 	for id in CITY.buildings.size():
-		batch.set_uv(Vector2(id,1))
-		var poly = occlusion.footprints[id]
-		var floors = geo.buildings[id].floors
-		var style = geo.buildings[id].style
-		decor.rooftop(self,poly,floors*3.1)
-		for j in poly.size():
-			var a = v(poly[j])
-			var b = v(poly[j-1])
-			var axis = (b-a).normalized()
-			var outward = axis.cross(Vector3.UP)
-			if Geometry2D.is_point_in_polygon(Vector2((a.x+b.x)*0.5+outward.x*0.1,(a.z+b.z)*0.5+outward.z*0.1),poly):
-				outward = -outward
-			var normal = outward*0.055
-			if a.distance_to(b)>12:
-				decor.frontage(self,a,b,outward,style+j)
-			# UV.x remains the footprint ID. UV.y 2 and 3 mark glass and lit glass.
-			for k in range(1,int(a.distance_to(b))-2,4):
-				for level in floors:
-					var base = a+axis*k+Vector3.UP*(level*3.1+0.8)
-					if level==0 and a.distance_to(b)>12 and abs(k+0.9-a.distance_to(b)*0.5)<2:
-						continue
-					var p = base+normal
-					var q = p+axis*1.8
-					var lit = (j+k+level)%7==0
-					batch.set_uv(Vector2(id,3 if lit else 2))
-					quad(p,q,q+Vector3.UP*1.65,p+Vector3.UP*1.65,Color("ffc680") if lit else Color("344e60"))
-			batch.set_uv(Vector2(id,1))
+		facade.details(self,id,occlusion.footprints[id],geo.buildings[id])
 	finish_batch()
 	occlusion.setup(buildings_mat)
 
