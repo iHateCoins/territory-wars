@@ -38,6 +38,8 @@ func click(at):
 	e.pressed = true
 	e.button_index = MOUSE_BUTTON_LEFT
 	root.push_input(e,true)
+	e.pressed = false
+	root.push_input(e,true)
 
 func reload():
 	w.save_state()
@@ -59,13 +61,14 @@ func run():
 	w.damage(n,100,Vector3.RIGHT)
 	pop.enroll()
 	var recruit = w.roster.filter(func(m):return m.home_id==BLOCK and m.role=="training")[0]
-	ui.open_influence()
+	ui.open()
 	await process_frame
 	click(ui.origin+Vector2(243,352)*ui.factor)
 	await process_frame
+	click(ui.BUILD_BUTTON.get_center())
 	verify(ui.preview==BLOCK and ui.property_id==ids[0],"Block opens building picker")
 	click(ui.BUILD_BUTTON.get_center())
-	verify(ui.confirming and projects.sites.is_empty(),"Explicit confirmation before conversion")
+	verify(ui.confirming and not projects.sites.has(BLOCK),"Explicit confirmation before conversion")
 	click(ui.PREVIOUS.get_center())
 	verify(not ui.confirming and ui.property_id==ids[-1],"Switching site cancels confirmation")
 	click(ui.BUILD_BUTTON.get_center())

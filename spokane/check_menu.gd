@@ -41,6 +41,14 @@ func run():
 	verify(app.buttons.new.has_focus() and app.buttons.load.disabled,"New install")
 	await press("new")
 	verify(app.city!=null and not paused and not app.screen.visible,"New campaign")
+	var key = InputEventKey.new()
+	key.keycode = KEY_M
+	key.pressed = true
+	root.push_input(key)
+	await process_frame
+	verify(app.city.chart.visible,"M opens map")
+	await escape()
+	verify(not app.city.chart.visible and not paused and not app.screen.visible,"Escape closes only the map")
 	app.city.geo.conversions["test"] = "clubhouse"
 	app.city.war.respect = 104
 	app.city.war.fronts.plan_in = 42.0

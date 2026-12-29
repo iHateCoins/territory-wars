@@ -393,6 +393,7 @@ func resolve(f,taken):
 		if taken and n.team==winner and inside(n.body.position,i):
 			war.patrol(n,i)
 
+	var hq_lost = taken and war.live_caps and war.deployment.bases.get(i)=="HQ"
 	if taken:
 		war.org.clear_post(i,loser)
 
@@ -403,7 +404,7 @@ func resolve(f,taken):
 			war.patrol(war.squad.pop_back(),i)
 	war.org.record(result)
 	war.org.completed()
-	if war.org.team in [winner,loser]:
+	if war.org.team in [winner,loser] and not hq_lost:
 		war.life.say(result)
 	war.dirty = true
 
@@ -669,7 +670,8 @@ func tick(delta):
 			plan_in = PLAN_INTERVAL
 			plan()
 	for f in battles.values():
-		update_front(f,delta)
+		if battles.has(f.block):
+			update_front(f,delta)
 	select_focus()
 	checkpoint -= delta
 	if checkpoint<=0:

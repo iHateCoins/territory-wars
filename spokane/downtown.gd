@@ -229,7 +229,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Map     P   Manpower     I   Influence     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -245,6 +245,15 @@ func _ready():
 	print("Loaded ",blocks.size()," blocks and ",CITY.buildings.size()," footprints")
 
 func _input(event):
+	if chart.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_M,KEY_ESCAPE]:
+			manpower.close()
+		elif event is InputEventMouse:
+			manpower.pointer(event)
+		get_viewport().set_input_as_handled()
+		return
+	if war.org.team in war.projects.defeated:
+		return
 	if directory.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_ESCAPE or (event.keycode==KEY_H and not directory.name_field.has_focus()):
@@ -256,22 +265,10 @@ func _input(event):
 			directory.open()
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode in [KEY_P,KEY_I] or (chart.visible and event.keycode==KEY_TAB):
-			var current = (2 if manpower.influence_view else 1) if chart.visible and manpower.active else 0
-			var mode = (current+1)%3 if event.keycode==KEY_TAB else (1 if event.keycode==KEY_P else 2)
-			if mode==current or mode==0:
-				manpower.active = false
-				chart.visible = mode==0
-			elif mode==1:
-				manpower.open()
-			else:
-				manpower.open_influence()
+		if event.keycode==KEY_M:
+			hud.hide()
+			manpower.open()
 			get_viewport().set_input_as_handled()
-			return
-		if event.keycode == KEY_M:
-			manpower.active = false
-			chart.visible = not chart.visible
-			release_trigger()
 			return
 		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
@@ -285,11 +282,6 @@ func _input(event):
 			life.debug = not life.debug
 		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
 			life.request = event.keycode
-	if chart.visible and event is InputEventMouseButton:
-		if manpower.active and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-			manpower.click(event.position,event.shift_pressed)
-		get_viewport().set_input_as_handled()
-		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		trigger = event.pressed and not chart.visible and life.riding==null and impact.stunned<=0
 		if trigger:
@@ -323,6 +315,10 @@ func gang(i):
 	return owners[i]
 
 func _physics_process(delta):
+	if war.org.team in war.projects.defeated:
+		impact.pause_motion(true)
+		prompt.text = "DEFEAT   •   Your last HQ fell. Press Esc to load or return to the main menu."
+		return
 	impact.pause_motion(directory.visible or chart.visible)
 	if directory.visible:
 		return
@@ -371,70 +367,4 @@ func _physics_process(delta):
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS if not chart.visible and life.riding==null else Input.CURSOR_ARROW)
 
 func draw_chart():
-	if manpower.active:
-		manpower.paint()
-		return
-	var scale_factor = maxf(0.01,minf((chart.size.x-24)/geo.size.x,(chart.size.y-130)/geo.size.y))
-	var origin = (chart.size-geo.size*scale_factor)*0.5+Vector2(0,45)
-	chart.draw_rect(Rect2(Vector2.ZERO,chart.size),Color("101822ee"))
-	for i in blocks.size():
-		var points = PackedVector2Array()
-		for pt in blocks[i]:
-			points.append(origin+pt*scale_factor)
-		chart.draw_colored_polygon(points,COLORS[gang(i)].darkened(0.4))
-		points.append(points[0])
-		var edge = Color("ffcf5a") if war.border(i) else Color("101822")
-		if i==district:
-			edge = Color.WHITE
-		if war.fronts.battles.has(i):
-			edge = Color("ff4455")
-		chart.draw_polyline(points,edge,3)
-		if war.fronts.battles.has(i):
-			var fight = war.fronts.battles[i]
-			var mid = origin+Vector2(fight.gate.x,fight.gate.z)*scale_factor
-			chart.draw_circle(mid,6,COLORS[fight.attack])
-			chart.draw_rect(Rect2(mid-Vector2(16,13),Vector2(32,4)),Color.BLACK)
-			chart.draw_rect(Rect2(mid-Vector2(16,13),Vector2(32*fight.held/war.fronts.hold_time,4)),COLORS[fight.attack])
-		var c = CITY.blocks[i].c
-		chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-6,5),str(i+1))
-		if scale_factor>0.65:
-			chart.draw_string(ThemeDB.fallback_font,origin+Vector2(c[0],c[1])*scale_factor+Vector2(-20,18),"%d / %d" % [life.pop.quotas[i],life.pop.totals[i]],HORIZONTAL_ALIGNMENT_CENTER,40,10)
-	chart.draw_string(ThemeDB.fallback_font,Vector2(14,109),"Tab   Manpower    •    Gold   Attackable    •    Red   Conflict    •    Yellow dot   You    •    Gang / population")
-	draw_properties(origin,scale_factor)
-	chart.draw_circle(origin+Vector2(player.position.x,player.position.z)*scale_factor,6,Color.YELLOW)
-
-func draw_properties(origin,factor):
-	var mouse = chart.get_local_mouse_position()
-	var pos = (mouse-origin)/factor
-	var block = geo.locate(pos)
-	if block<0:
-		return
-	var selected = -1
-	for id in geo.by_block[block]:
-		var shape = occlusion.footprints[id]
-		var hover = Geometry2D.is_point_in_polygon(pos,shape)
-		var points = PackedVector2Array()
-		for p in shape:
-			points.append(origin+p*factor)
-		var use = geo.conversions.get(geo.buildings[id].id,"")
-		var tint = Color("09122055") if use=="" else (Color("ffb840") if use=="Construction" else Color("54e2ba"))
-		chart.draw_colored_polygon(points,Color("ffda64bd") if hover else tint)
-		if hover:
-			selected = id
-	var title = "#%02d   %s" % [block+1,CITY.blocks[block].name]
-	var info = "%d buildings    /    %d residents" % [geo.by_block[block].size(),life.pop.totals[block]]
-	var detail = "Hover a footprint to inspect estimates"
-	if selected>=0:
-		var record = geo.buildings[selected]
-		title = "#%02d    /    Building %03d" % [block+1,selected+1]
-		info = "%d m² footprint    /    %d floors" % [roundi(record.area),record.floors]
-		detail = "Est. %d m² total    /    %d housing slots" % [roundi(record.floor_area),record.capacity]
-		if geo.conversions.has(record.id):
-			detail = "%s    /    %d displaced" % [geo.conversions[record.id],record.capacity]
-	var at = Vector2(mouse.x+20 if mouse.x+314<chart.size.x else mouse.x-310,clampf(mouse.y-40,0,maxf(0,chart.size.y-86)))
-	at.x = maxf(0,at.x)
-	chart.draw_rect(Rect2(at,Vector2(290,82)),Color("091420f8"))
-	chart.draw_rect(Rect2(at,Vector2(3,82)),Color("ffda64"))
-	for j in 3:
-		chart.draw_string(ThemeDB.fallback_font,at+Vector2(13,22+22*j),[title,info,detail][j],HORIZONTAL_ALIGNMENT_LEFT,270,14,Color("ffda64") if j==0 else Color.WHITE)
-
+	manpower.paint()

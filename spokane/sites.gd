@@ -12,11 +12,97 @@ var markers = {}
 var cooldowns = {}
 var securing = {}
 var plan_in = 45.0
+var news = []
+var defeated = []
 var checkpoint = 10.0
 
 func setup(controller):
 	war = controller
 	city = war.city
+
+# Existing headquarters occupy an address without changing opening density.
+func headquarters(i):
+	war.deployment.bases[i] = "HQ"
+	var ids = city.geo.by_block[i]
+	if ids.is_empty():
+		return
+	var id = ids[0]
+	for candidate in ids:
+		if city.geo.buildings[candidate].floor_area>city.geo.buildings[id].floor_area:
+			id = candidate
+	sites[i] = {"team":city.gang(i),"building":id,"left":0.0}
+	mark(i)
+
+func notify(i,line):
+	news.push_front([i,line])
+	news.resize(mini(6,news.size()))
+	announce(war.org.team,line)
+
+func succeed(team,lost):
+	var best = -1
+	var highest = -1
+	var strength = -1
+	var rows = war.deployment.stats()
+	for i in sites:
+		if city.gang(i)!=team or war.deployment.bases.get(i)!="Clubhouse":
+			continue
+		var field = war.influence.calculate(city.CITY.blocks,city.owners,{i:"HQ"},team)
+		var score = 0
+		for j in field.size():
+			if city.gang(j)==team:
+				score += war.life.pop.totals[j]*field[j].percent
+		if score>highest or (score==highest and (rows[i].present>strength or (rows[i].present==strength and i<best))):
+			best = i
+			highest = score
+			strength = rows[i].present
+	if best<0:
+		eliminate(team,lost)
+		return
+	war.deployment.bases[best] = "HQ"
+	if war.deployment.targets.has(best):
+		war.deployment.targets[best] = maxi(8,war.deployment.targets[best])
+	city.geo.convert(sites[best].building,"HQ")
+	mark(best)
+	if team==war.org.team:
+		war.org.home = best
+	war.deployment.review_in = 0
+	notify(best,"%s HQ moved to #%d" % [city.GANGS[team],best+1])
+
+# Resolve abandoned blocks in waves from the surviving borders. Preserve
+# the captured block for its victor without handing them the entire gang.
+func eliminate(team,lost):
+	defeated.append(team)
+	var ai = war.fronts
+	for i in ai.battles.keys():
+		var f = ai.battles[i]
+		if team in [f.attack,f.owner]:
+			ai.battles.erase(i)
+			for n in f.units:
+				ai.stand_down(n)
+	if ai.incidents.has(team):
+		ai.end_incident(team)
+	for n in war.org.members(team):
+		war.squad.erase(n)
+		war.deployment.moving.erase(n)
+		war.life.pop.pending.erase(n)
+		war.life.pop.vacancy(n)
+	cooldowns.erase(team)
+	while city.owners.has(team):
+		var wave = {}
+		for i in city.owners.size():
+			if city.gang(i)!=team:
+				continue
+			for j in city.CITY.blocks[i].adj:
+				if city.gang(j)!=team:
+					wave[i] = city.gang(j)
+					break
+		if wave.is_empty():
+			wave[city.owners.find(team)] = city.gang(lost)
+		for i in wave:
+			city.owners[i] = wave[i]
+			war.deployment.changed(i)
+			captured(i)
+	notify(lost,"%s eliminated at #%d" % [city.GANGS[team],lost+1])
 
 static func clock(seconds):
 	var t = ceili(seconds)
@@ -82,16 +168,18 @@ func begin(team,i,id):
 	announce(team,"%s began a clubhouse on #%d. Six defenders requested." % [city.GANGS[team],i+1])
 	return true
 
-func captured(i):
-	if not war.live_caps:
-		return
-	securing[i] = SECURE
+func captured(i,was_hq=false):
+	if war.live_caps:
+		securing[i] = SECURE
 	if sites.has(i):
 		var site = sites[i]
 		city.geo.convert(site.building,"")
 		unmark(i)
 		sites.erase(i)
-		sync_population(i)
+		if war.live_caps:
+			sync_population(i)
+		if was_hq:
+			return
 		announce(site.team,"%s lost %s on #%d." % [city.GANGS[site.team],"construction" if site.left>0 else "a clubhouse",i+1])
 	war.dirty = true
 
@@ -103,7 +191,7 @@ func complete(i):
 	mark(i)
 	cooldowns[site.team] = COOLDOWN
 	sync_population(i)
-	announce(site.team,"%s completed a clubhouse on #%d." % [city.GANGS[site.team],i+1])
+	notify(i,"%s completed a clubhouse on #%d." % [city.GANGS[site.team],i+1])
 
 func tick(dt):
 	if not war.live_caps:
@@ -120,10 +208,11 @@ func tick(dt):
 				securing.erase(i)
 				war.dirty = true
 	for i in sites.keys():
+		if not sites.has(i):
+			continue
 		var site = sites[i]
 		if city.gang(i)!=site.team:
-			war.deployment.changed(i)
-			captured(i)
+			war.org.clear_post(i,site.team)
 		elif site.left>0:
 			site.left -= dt
 			if site.left<=0.00001:
@@ -168,14 +257,19 @@ func plan(team):
 				best = score
 				choice = i
 				site = id
-	var backup = sites.values().any(func(s):return s.team==team)
+	var backup = sites.keys().any(func(i):return sites[i].team==team and war.deployment.bases.get(i)=="Clubhouse")
 	if choice>=0 and (best>0 or not backup):
 		begin(team,choice,site)
 
 func pack():
-	return {"records":sites,"cooldowns":cooldowns,"securing":securing,"plan":plan_in}
+	return {"defeated":defeated,"news":news,"records":sites,"cooldowns":cooldowns,"securing":securing,"plan":plan_in}
 
 func restore(data):
+	for i in markers.keys():
+		unmark(i)
+	sites.clear()
+	defeated = data.defeated.map(func(g):return int(g))
+	news = data.news
 	plan_in = data.plan
 	for k in data.cooldowns:
 		cooldowns[int(k)] = data.cooldowns[k]
@@ -199,7 +293,8 @@ func mark(i):
 	var root = MeshInstance3D.new()
 	var surface = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tint = Color("ffca45") if building(i) else city.COLORS[site.team]
+	var hq = war.deployment.bases.get(i)=="HQ"
+	var tint = Color("ffe38a") if hq else Color("ffca45") if building(i) else city.COLORS[site.team]
 	for j in poly.size():
 		var a = city.v(poly[j-1],h)
 		var b = city.v(poly[j],h)
@@ -220,7 +315,7 @@ func mark(i):
 	city.add_child(root)
 	markers[i] = root
 	var tag = Label3D.new()
-	tag.text = (" BUILDING " if building(i) else " CLUBHOUSE ")+"#%d " % (i+1)
+	tag.text = (" HQ " if hq else " BUILDING " if building(i) else " CLUBHOUSE ")+"#%d " % (i+1)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.modulate = tint
 	tag.font_size = 36

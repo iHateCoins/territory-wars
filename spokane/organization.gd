@@ -68,6 +68,8 @@ func player_weight():
 	return clampf(2.0+war.respect*0.65,0.15,200.0)
 
 func fill(g,announce=true,allocation=-1,roster=null):
+	if g in war.projects.defeated:
+		return
 	var list = members(g) if roster==null else roster
 	var count = allocation if allocation>=0 else list.size()
 	if count==0:
@@ -196,8 +198,11 @@ func transfer(npc,g,i):
 	record(npc.title+" joined "+city.GANGS[g]+".",npc)
 
 func clear_post(i,old):
+	var was_hq = war.deployment.bases.get(i)=="HQ"
 	war.deployment.changed(i)
-	war.projects.captured(i)
+	war.projects.captured(i,was_hq)
+	if was_hq and war.live_caps:
+		war.projects.succeed(old,i)
 	if war.live_caps:
 		war.life.pop.update_capacity()
 	for npc in war.roster:
@@ -228,7 +233,7 @@ func found(label,i):
 		war.squad.append(npc)
 	clear_post(i,0)
 	fill(team)
-	war.deployment.bases[i] = "HQ"
+	war.projects.headquarters(i)
 	apply_colors()
 	record("You founded "+label+" on #%d." % (i+1))
 	war.save_state()
@@ -260,7 +265,7 @@ func split():
 				transfer(ally,g,i)
 				break
 		clear_post(i,old)
-		war.deployment.bases[i] = "HQ"
+		war.projects.headquarters(i)
 		fill(g)
 		record(npc.title+" broke away from "+city.GANGS[old]+" with #%d." % (i+1),npc)
 		return

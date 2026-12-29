@@ -3,7 +3,7 @@ extends Control
 # Street roster entries are the source of truth. A fighter keeps its identity
 # even when it leaves its own patrol route to reinforce another block.
 const SAVE = "user://territory_auto.json"
-const FORMAT = 9
+const FORMAT = 10
 var live_caps = false
 const Geography = preload("geography.gd")
 var initial = null
@@ -50,6 +50,8 @@ func setup(world):
 	influence.city = city
 	deployment.setup(self)
 	projects.setup(self)
+	for i in deployment.bases:
+		projects.headquarters(i)
 	if live_caps:
 		life.pop.opening_strength(self)
 	add_child(org)
@@ -154,7 +156,7 @@ static func read_slot(path,profile):
 	for owner in data.owners:
 		if owner<0 or owner>=data.org.names.size():
 			return null
-	if not data.projects.has_all(["records","cooldowns","securing","plan"]):
+	if not data.projects.has_all(["defeated","news","records","cooldowns","securing","plan"]):
 		return null
 	for site_key in data.projects.records:
 		var r = data.projects.records[site_key]
@@ -629,7 +631,7 @@ func status():
 		for i in 12:
 			var color = gold if velocity*12>life.DRIVER_SPEED*i else Color("364352")
 			draw_rect(Rect2(p+Vector2(14+i*9.6,44),Vector2(7,8)),color)
-	var help = "M Map   P Troops   I Sites   H List"
+	var help = "M Strategic map   H Roster"
 	plate(Vector2(size.x-236,size.y-38),220,26,muted)
 	caption(Vector2(size.x-225,size.y-20),help,Color.WHITE,13)
 

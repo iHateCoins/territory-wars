@@ -64,7 +64,7 @@ func run():
 	city.life.pop.enroll()
 	verify(w.roster.filter(w.org.active).size()==opening and w.roster.any(func(n):return n.role=="training" and n.home_id==16),"New member trains at home")
 	var key = InputEventKey.new()
-	key.keycode = KEY_I
+	key.keycode = KEY_M
 	key.pressed = true
 	root.push_input(key)
 	await process_frame
@@ -73,11 +73,12 @@ func run():
 	ui.click(ui.layout()*(ui.origin+Vector2(c[0],c[1])*ui.factor),false)
 	await process_frame
 	await process_frame
-	verify(ui.influence_view and ui.preview==site and ui.preview_field[26].percent>w.influence.coverage(0)[26].percent,"Map preview")
+	ui.click(ui.layout()*ui.BUILD_BUTTON.get_center(),false)
+	verify(ui.preview==site and ui.preview_field[26].percent>w.influence.coverage(0)[26].percent,"Map preview")
 	verify(not w.deployment.bases.has(site) and w.influence.coverage(0)[26].percent==80,"No live changes")
-	key.keycode = KEY_TAB
+	key.keycode = KEY_ESCAPE
 	root.push_input(key)
-	verify(city.chart.visible and not ui.active,"Return to territory view")
+	verify(not city.chart.visible,"Escape closes map")
 	verify(w.border(14),"Supported attack")
 	city.owners[15] = 1
 	verify(w.influence.coverage(0)[14].percent==0 and not w.border(14),"Cache invalidation on loss")

@@ -36,6 +36,8 @@ func click(point,bulk=false):
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.shift_pressed = bulk
 	root.push_input(e,true)
+	e.pressed = false
+	root.push_input(e,true)
 
 func run():
 	if FileAccess.file_exists(PATH):
@@ -47,11 +49,10 @@ func run():
 	verify(d.neighbors(15).has(17) and not d.neighbors(15).has(26) and not d.neighbors(15).has(14),"Two friendly steps only")
 	var start = d.stats()
 	key(KEY_M)
-	key(KEY_TAB)
 	await process_frame
 	await process_frame
 	var ui = city.manpower
-	verify(ui.active and city.chart.visible,"Map switch")
+	verify(city.chart.visible,"Unified map")
 	click(ui.origin+Vector2(463,350)*ui.factor)
 	verify(ui.selected==15 and ui.pool>5,"Select friendly donor pool")
 	click(ui.PLUS.get_center(),true)

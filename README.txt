@@ -1,20 +1,42 @@
-Territory Wars | M7.2 • Downtown Spokane
+Territory Wars | M7.3 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
 Tonight's playtest • Choose a new game
 Standard starts with 550 gang members. Influence starts with 337. Both
 include the manpower tools. The modes share a manual slot and an autosave.
 Save manually before starting a second game to keep the first checkpoint.
-Start fresh. Development format 9 skips previous saves.
+Start fresh. Development format 10 skips previous saves.
+
+M7.3 • Unified strategic map and headquarters
+Press M to pause and open the map. Wheel zooms at the pointer, left drag
+pans, Fit restores the city view. Click blocks, building footprints or
+base icons. Right-click clears selection. M or Escape closes the map.
+The H roster stays separate. Toggle Territory, Manpower, Influence,
+Population and Buildings independently. Preferences persist on this PC.
+Green dots mark donors. In combined labels, assigned count comes before
+influence percent. Red ! marks a shortage. Click alerts to center them.
+
+Gold crowns mark HQ buildings, houses mark clubhouses and rings show
+construction progress. Starting HQs use an existing building without
+reducing opening housing. Completed clubhouses keep their displaced
+housing when promoted. Capture an HQ in Influence mode to promote the
+surviving clubhouse with the highest population-weighted coverage.
+More defenders present break ties, then lowest block number. HQs request
+eight defenders. A project still under construction cannot succeed.
+
+With no operational backup, a gang is eliminated. Its members leave,
+construction is canceled and surviving neighbors absorb remaining blocks
+one layer at a time. First adjacent owner in map order breaks ties.
+After player defeat use Escape to load or return to the title.
+Standard keeps its combat sandbox rules and preview-only construction.
 
 M7.2 • Clubhouse construction
-Choose New game / Influence. Press I, then click #18 west of the HQ.
-Use the footprint plan or the arrows to compare buildings. Building 084
-displaces 6 of the 33 simulated residents. Building 082 displaces 15.
-Look at the projected recruitment change, choose Build clubhouse, then
-Confirm conversion. Changing buildings clears confirmation. Close I
-to resume time. Press P to inspect defenders. M shows the converted
-footprint when hovering the block.
+Choose New game / Influence. Press M, click #18 west of HQ and choose
+Build clubhouse. Click a footprint or use the arrows to compare buildings.
+Building 084 displaces 6 of 33 residents. Building 082 displaces 15.
+Review the recruitment forecast, choose Convert, then Confirm conversion.
+Changing buildings clears confirmation. Close M to resume time.
+Reopen M and select the site to inspect its defenders and progress.
 
 The selected building loses its housing capacity immediately. This is a
 change to simulated population and recruitment limits. Existing gang
@@ -35,16 +57,16 @@ project progress, cooldown and secure time.
 
 Standard remains a preview-only comparison. No money or day cycle is used.
 
-Try Influence first. Press P, pick #16 just east of your starting block,
+Try Influence first. Press M, pick #16 just east of your starting block,
 then Shift-click +. Check assigned and incoming counts. Close the map and
 watch helpers travel. Press H to compare recruitment origin, post and
 actual location. After arrival, try Maintain strength. Save and reload
 during a second transfer. Try the same crossing into #15 in Standard.
 
 M7.0–7.1 • Influence and enrollment
-I opens the influence view. Tab cycles Territory, Manpower and Influence.
-Click a friendly block without a base to preview an extra clubhouse.
-Green edges mark increased reach. Click the block again to clear.
+Enable Influence to see coverage. Select a friendly block and choose
+Build clubhouse or Preview clubhouse to preview its contribution.
+Green outlines show gains. Right-click to cancel.
 
 The HQ and each completed clubhouse contribute once at their shortest
 friendly distance. Contributions are 100/100/80/40/20/10/5 percent, then
@@ -60,15 +82,11 @@ one recruit per gang starts training every six simulation seconds. Contested
 posts cannot recruit. Training takes 38 seconds. Standard keeps the previous
 30% density and the new assignment rules without these influence gates.
 
-HQ succession and defeat are pending. Losing your last influence source
-can leave you with no reach and no recruitment. Use a checkpoint or start
-a new game in that case. Standard is available for longer combat tests.
-
 M6.0–6.4 • Orders and garrisons
-Start a new campaign. Press P for manpower, or open M and press Tab.
+Start a new campaign. Press M and select a block.
 Click a friendly block. + draws one eligible patrol from within two friendly
 steps. − sends one to a neighbor, preferring home when possible. Shift-click
-for up to five. The map pauses movement. Close with P or M to watch orders.
+for up to five. The map pauses movement. Close with M to watch orders.
 Maintain strength requests replacements for that post. These controls are
 available at every rank for playtesting. H shows home, post and location.
 
@@ -89,7 +107,7 @@ M5.9 • Campaign menu and map foundations
 F5 opens the title. Use the mouse or arrows and Enter. New game starts
 fresh and replaces the autosave after confirmation. Continue opens the
 autosave. Load game restores your manual checkpoint. Escape pauses play
-or closes the roster first. Save game writes a separate manual checkpoint.
+or closes the roster or strategic map first. Save game writes a separate manual checkpoint.
 Returning to the title or exiting updates only the autosave. Dates are
 local month-day and time. Saves live in the Godot user data directory as
 territory_auto.json and territory_manual.json. The border drill is separate.
@@ -98,7 +116,7 @@ Save compatibility is not a priority during development, including early
 post-beta builds. Skip migration work unless explicitly requested. Bump
 the format or map version when the layout or simulation changes.
 
-Press M and hover a block, then a building, to inspect simulated capacity.
+Press M and select a block, then a building, to inspect simulated capacity.
 Spokane has footprints without surveyed floor counts or occupancy.
 Building estimates are fictional. Only footprints centered in playable
 blocks contribute residents. No download is required.
@@ -285,6 +303,7 @@ one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualt
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
+godot --headless --fixed-fps 60 -s spokane/check_strategy.gd
 godot --headless --fixed-fps 60 -s spokane/check_sites.gd
 godot --headless --fixed-fps 60 -s spokane/check_influence.gd
 godot --headless --fixed-fps 60 -s spokane/check_campaign.gd -- --influence
