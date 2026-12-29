@@ -41,18 +41,23 @@ func changed(i):
 
 func frontline(i):
 	for j in city.CITY.blocks[i].adj:
-		if city.gang(j)!=city.gang(i):
+		if city.gang(j)!=war.start.NEUTRAL and city.gang(j)!=city.gang(i):
 			return true
 	return false
 
 func minimum(i):
+	if war.ground:
+		if city.gang(i)==war.start.NEUTRAL:
+			return 0
+		if bases.get(i)=="HQ":
+			return war.start.guard_target(city.gang(i))
 	match bases.get(i,""):
 		"HQ": return 8
 		"Clubhouse","Construction": return 6
 	return 1
 
 func priority(i):
-	return minimum(i)*2+int(frontline(i))
+	return 20 if bases.get(i)=="HQ" else minimum(i)*2+int(frontline(i))
 
 func location(n):
 	if n.down>0 and is_instance_valid(n.get("torso")):
@@ -107,6 +112,10 @@ func stats():
 			row.incoming += 1
 		if n.role=="patrol" and ai.standing(n) and pos==n.block and n.timer<=0 and not ai.battles.has(pos) and n.get("safe_in",0.0)<=0:
 			row.idle.append(n)
+	if war.ground:
+		var home = war.start.player_home
+		if city.gang(home)==war.org.team:
+			rows[home].local += 1
 	return rows
 
 func surplus(rows,i,urgent=false):
@@ -114,7 +123,10 @@ func surplus(rows,i,urgent=false):
 	if not urgent:
 		floor_count = maxi(floor_count,targets.get(i,0))
 	var row = rows[i]
-	return maxi(0,mini(row.idle.size()-minimum(i),row.assigned-floor_count))
+	var spare = maxi(0,mini(row.idle.size()-minimum(i),row.assigned-floor_count))
+	if war.ground:
+		spare = mini(spare,row.idle.filter(func(n):return not war.start.protected_post(n)).size())
+	return spare
 
 func candidates(i,rows,urgent=false):
 	var chains = neighbors(i)
@@ -155,6 +167,8 @@ func route(n,chain):
 	return points
 
 func dispatch(n,chain):
+	if war.ground and war.start.protected_post(n):
+		return false
 	var points = route(n,chain)
 	if points.is_empty():
 		return false
@@ -228,17 +242,24 @@ func toggle(i):
 		targets[i] = maxi(minimum(i),stats()[i].assigned)
 	war.dirty = true
 
+func shortage(i,rows):
+	if war.ground and bases.get(i)=="HQ":
+		# Command and working couriers do not fill guard vacancies.
+		var active = war.start.guards.values().count(i)
+		return maxi(0,minimum(i)-active-rows[i].incoming)
+	return maxi(0,minimum(i)-rows[i].assigned)
+
 func review():
 	var rows = stats()
 	var needs = []
 	for i in rows.size():
-		if rows[i].assigned<minimum(i):
+		if shortage(i,rows)>0:
 			needs.append(i)
 	needs.sort_custom(func(a,b):return priority(a)>priority(b))
 	# Bound pathfinding after a large battle. Recompute availability after
 	# each batch so no two orders can claim the same patrol.
 	for i in needs:
-		if request(i,mini(5,minimum(i)-rows[i].assigned),rows,true):
+		if request(i,mini(5,shortage(i,rows)),rows,true):
 			return
 	for i in targets:
 		if rows[i].assigned<targets[i] and request(i,mini(5,targets[i]-rows[i].assigned),rows):

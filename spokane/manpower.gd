@@ -111,8 +111,8 @@ func refresh():
 	for i in city.war.fronts.battles:
 		alerts.append([i,"Battle on #%d" % (i+1)])
 	for i in d.bases:
-		if friendly(i) and rows[i].assigned<d.minimum(i):
-			alerts.append([i,"%s #%d short %d" % [d.bases[i],i+1,d.minimum(i)-rows[i].assigned]])
+		if friendly(i) and d.shortage(i,rows)>0:
+			alerts.append([i,"%s #%d short %d" % [d.bases[i],i+1,d.shortage(i,rows)]])
 	alerts.append_array(city.war.projects.news)
 	page = mini(page,maxi(0,(alerts.size()-1)/3))
 	chart.queue_redraw()
@@ -211,6 +211,10 @@ func click(pixel,bulk):
 			origin = VIEW.get_center()-center(i)*factor
 			return
 	if VIEW.has_point(p):
+		for block in city.war.start.factories:
+			if p.distance_to(factory_position(block))<=12:
+				select(block,city.war.start.factories[block].id)
+				return
 		for base in d.bases:
 			if p.distance_to(base_position(base))<=14:
 				select(base)
@@ -279,6 +283,14 @@ func base_position(i):
 		at = origin+city.occlusion.bounds[id].get_center()*factor
 	return at
 
+func factory_position(i):
+	var id = city.war.start.factories[i].id
+	var point = origin+city.occlusion.bounds[id].get_center()*factor
+	var delta = point-base_position(i)
+	if delta.length()<30:
+		point = base_position(i)+(delta.normalized() if delta.length()>0 else Vector2.RIGHT)*30
+	return point
+
 func draw_base(i):
 	var at = base_position(i)
 	var tint = city.COLORS[city.gang(i)]
@@ -312,18 +324,19 @@ func draw_district(i,live,field):
 	var projects = city.war.projects
 	var site = projects.sites.get(i,{}).get("building",-1)
 	for id in city.geo.by_block[i]:
-		if id!=site and not footprints(i):
+		var factory = projects.war.start.factories.get(i,{}).get("id",-1)==id
+		if id!=site and not factory and not footprints(i):
 			continue
 		var b = polygon(city.occlusion.footprints[id])
 		var picked = id==property_id or (VIEW.has_point(mouse) and Geometry2D.is_point_in_polygon(mouse,b))
-		var color = GOLD if picked else tint if id==site else GREEN if preview==i else Color("96abba")
+		var color = GOLD if picked else Color("9de4ff") if factory else tint if id==site else GREEN if preview==i else Color("96abba")
 		chart.draw_colored_polygon(b,color.darkened(0.15 if picked or id==site else 0.55))
 		outline(b,color,2 if picked or id==site else 0.7)
 	var at = origin+center(i)*factor
 	if rows.is_empty():
 		return
 	var r = rows[i]
-	var shortfall = friendly(i) and r.assigned<d.minimum(i)
+	var shortfall = friendly(i) and d.shortage(i,rows)>0
 	var detail = zoom>=1.5 and zoom<2.25
 	var compact = zoom<1.9
 	var parts = []
@@ -430,7 +443,7 @@ func panel(live,field):
 		button(LOCK,"Maintain strength   ·   "+(str(d.targets[i]) if i in d.targets else "Off"))
 		label(824,350,message if message!="" else "Shift + click to move up to five",14,GOLD if message!="" else MUTED,308)
 	else:
-		label(824,257,"RIVAL TERRITORY",15,tint)
+		label(824,257,"NEUTRAL   ·   Hold to claim" if city.gang(i)==w.start.NEUTRAL else "RIVAL TERRITORY",15,tint)
 		label(824,285,"Within reach" if w.border(i) else "Outside attack range",15,MUTED)
 	chart.draw_line(Vector2(824,360),Vector2(1132,360),Color("314553"))
 	var ids = city.geo.by_block[i]
@@ -441,6 +454,8 @@ func panel(live,field):
 	if id>=0:
 		var b = city.geo.buildings[id]
 		var use = d.bases.get(i,"") if projects.sites.get(i,{}).get("building")==id else "Housing"
+		if w.start.factories.get(i,{}).get("id",-1)==id:
+			use = "Factory"
 		label(824,424,"%s   ·   %d m²   ·   %d floors" % [use,roundi(b.area),b.floors],14,GOLD,308)
 		label(824,445,"%d m² total   ·   %d housing slots" % [roundi(b.floor_area),0 if city.geo.conversions.has(b.id) else b.capacity],14,MUTED)
 	else:
@@ -474,6 +489,11 @@ func panel(live,field):
 				button(BUILD_BUTTON,"Preview clubhouse")
 			else:
 				button(BUILD_BUTTON,"Build clubhouse" if reason=="" else reason,reason=="")
+	if own and w.start.factories.has(i):
+		var f = w.start.factories[i]
+		info(533,"Factory #%03d" % (f.id+1),"%d / 100 goods" % f.stock,GREEN)
+		info(554,"HQ guard posts","%d / %d" % [w.start.guards.values().count(i),d.minimum(i)])
+		info(575,"Treasury","$%.2f" % (w.start.treasury[w.org.team]/100.0),GOLD)
 	label(824,603,"Right-click to clear selection",14,MUTED)
 
 func paint():
@@ -489,6 +509,11 @@ func paint():
 	draw_tags()
 	for i in d.bases:
 		draw_base(i)
+	for i in city.war.start.factories:
+		var point = factory_position(i)
+		chart.draw_circle(point,12,INK)
+		chart.draw_arc(point,12,0,TAU,28,Color("9de4ff"),2,true)
+		label(point.x-12,point.y+5,"F",14,Color("9de4ff"),24,true)
 	var at = origin+Vector2(city.player.position.x,city.player.position.z)*factor
 	chart.draw_circle(at,6,INK)
 	chart.draw_circle(at,4,GOLD)

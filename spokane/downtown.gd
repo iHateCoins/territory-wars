@@ -7,7 +7,7 @@ var profile = Geography.SPOKANE
 var geo
 var CITY
 var START: Vector3
-const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"),Color("e773b5"),Color("6dbaff"),Color("d2ed75")]
+const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"),Color("e773b5"),Color("6dbaff"),Color("d2ed75"), Color("8593a1")]
 var GANGS = ["Foundry", "Signal", "Violet Club", "", "", "", ""]
 var player := CharacterBody3D.new()
 var camera := Camera3D.new()
@@ -229,7 +229,7 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nM   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nB   Goods / handoff     M   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     Esc   Pause"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -272,6 +272,11 @@ func _input(event):
 			return
 		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
+		if event.keycode==KEY_V and war.ground and war.start.wallet.cash>0:
+			war.start.returning = not war.start.returning
+			war.start.next_review = 0
+		if event.keycode==KEY_B and war.ground:
+			war.start.request = true
 		if event.keycode == KEY_G and not chart.visible:
 			war.recruit = true
 		if event.keycode==KEY_F1:

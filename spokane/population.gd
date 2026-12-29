@@ -130,6 +130,7 @@ func replace_member(old,g,block,delay=TRAINING):
 	n.served = false
 	n.met = false
 	n.wins = 0
+	n.erase("errand")
 	war.org.start_reputation(n)
 	n.anchor = false
 	n.wait = 0
@@ -202,6 +203,8 @@ func arrive(n):
 		n.ready = 0.0
 		if n.member:
 			n.role = "patrol"
+			if war.ground:
+				war.org.fill(n.team)
 		n.body.show()
 		return true
 	return false
@@ -259,7 +262,7 @@ func update_capacity():
 	var fractions = []
 	for i in totals.size():
 		var g = war.city.gang(i)
-		var pct = war.influence.coverage(g)[i].percent
+		var pct = 0 if g==war.start.NEUTRAL else war.influence.coverage(g)[i].percent
 		if war.projects.building(i):
 			pct = 0
 		var raw = totals[i]*pct*(15 if war.deployment.frontline(i) else 30)
@@ -275,6 +278,11 @@ func update_capacity():
 		group.sort_custom(func(a,b):return fractions[a]>fractions[b] or (fractions[a]==fractions[b] and a<b))
 		for j in roundi(remainder/10000.0):
 			quotas[group[j]] += 1
+
+	if war.ground:
+		for i in war.deployment.bases:
+			if war.deployment.bases[i]=="HQ" and war.city.owners.count(war.city.gang(i))==1:
+				quotas[i] = mini(quotas[i],war.start.OPENING)
 
 func opening_strength(controller):
 	war = controller
@@ -302,6 +310,8 @@ func enroll():
 	update_capacity()
 	var open = quotas.duplicate()
 	var free = []
+	if war.ground and war.city.gang(war.start.player_home)==war.org.team:
+		open[war.start.player_home] -= 1
 	for n in war.roster:
 		if n.role=="vacant":
 			free.append(n)

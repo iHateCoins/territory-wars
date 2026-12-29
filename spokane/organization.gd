@@ -73,17 +73,22 @@ func openings(rank,count):
 		4: return 1
 		3: return maxi(1,ceili(count/55.0))
 		2: return maxi(1,ceili(count/14.0))
-		1: return floori(count*0.48)
+		1:
+			if war.ground:
+				return maxi(0,roundi((count-1-openings(3,count)-openings(2,count))/3.0))
+			return floori(count*0.48)
 	return 0
 
 func player_weight():
 	return clampf(2.0+war.respect*0.65,0.15,200.0)
 
 func fill(g,announce=true,allocation=-1,roster=null):
-	if g in war.projects.defeated:
+	if g==war.start.NEUTRAL or g in war.projects.defeated:
 		return
 	var list = members(g) if roster==null else roster
 	var count = allocation if allocation>=0 else list.size()
+	if war.ground and g==team:
+		count += 1
 	if count==0:
 		return
 	for rank in [4,3,2,1]:
@@ -197,6 +202,8 @@ func reason(i):
 		return "Earn 2 trust with two members. Talk, recruit or win together."
 	if war.life.riding!=null or i<0 or city.gang(i)!=0:
 		return "Stand on a Foundry block on foot."
+	if war.ground and (city.geo.by_block[i].size()<2 or war.deployment.bases.has(i)):
+		return "Choose a free block with two buildings."
 	if city.owners.count(0)<2:
 		return "Foundry must retain a block."
 	return ""
@@ -265,6 +272,8 @@ func split():
 			continue
 		var old = npc.team
 		var i = npc.block
+		if war.ground and (city.geo.by_block[i].size()<2 or war.deployment.bases.has(i)):
+			continue
 		if city.gang(i)!=old or city.owners.count(old)<3 or members(old).size()<4:
 			continue
 		var g = 4+next_split

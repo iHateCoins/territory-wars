@@ -1,9 +1,42 @@
-Territory Wars | M7.3 • Downtown Spokane
+Territory Wars | M8.0 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-Tonight's playtest • Choose a new game
+M8.0 • New game / Ground Up
+Foundry, Signal and Violet Club start with one block each and $1,000
+in each treasury. The other 25 blocks are neutral. Every gang has one
+Boss, one Captain, one Lieutenant, two Soldiers and four Recruits.
+You count as a Foundry Recruit. You start with $0, no goods and no
+customers. The NPC Boss remains in charge. Management tools remain
+available for playtesting.
+
+M shows HQ crowns and blue F factory markers. Starting buildings consume
+housing immediately. Start on the HQ sidewalk. Follow the gold marker to
+the factory pickup point and press B on foot. Stock starts at 24 units.
+Carry up to 10. Your next marker shows a potential customer. Press B to
+sell for $10 on a friendly block. The same customer waits 45 seconds.
+V switches between customers and the nearest working Soldier when you
+carry cash. Press B beside that Soldier to hand over your proceeds.
+Only delivery earns your 12% cut. A full load earns $12. H shows member
+cash and guard assignments. The map and pause menu stop the simulation.
+
+NPC Recruits walk the same circuit. The opening cash route pays the
+Soldier 10%, Lieutenant 8% and Captain 7% on delivery. HQ guards share
+10%, 15% is reserved for later welfare distribution, and 38% plus any
+unallocated guard money goes to HQ. All shares use gross sales.
+This first loop serves starting factories. Satellite payroll, replacement
+factories, dependency, spending and welfare payouts are still pending.
+
+HQ guard targets start at three, reserving command and three workers,
+and rise toward eight. Officers are retained as the roster grows.
+One-block gangs cannot grow past nine until they expand. Neutral land
+gives no recruits and is not a hostile frontline. Hold an adjacent
+reachable block for 30 seconds on foot to claim it. NPC gangs begin
+considering expansion after 90 seconds. Use two-building blocks without
+an existing base when breaking away.
+
+Comparison modes
 Standard starts with 550 gang members. Influence starts with 337. Both
-include the manpower tools. The modes share a manual slot and an autosave.
+include the manpower tools. All modes share a manual slot and an autosave.
 Save manually before starting a second game to keep the first checkpoint.
 Start fresh. Development format 10 skips previous saves.
 
@@ -316,6 +349,7 @@ one block. Foundry becomes hostile. The roster, rank changes, loyalties, casualt
 stories and new factions persist.
 
 Headless checks (Godot 4.8)
+godot --headless --fixed-fps 60 -s spokane/check_ground.gd
 godot --headless --fixed-fps 60 -s spokane/check_strategy.gd
 godot --headless --fixed-fps 60 -s spokane/check_sites.gd
 godot --headless --fixed-fps 60 -s spokane/check_influence.gd

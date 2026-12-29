@@ -5,6 +5,8 @@ extends Control
 const SAVE = "user://territory_auto.json"
 const FORMAT = 10
 var live_caps = false
+var ground = false
+var start = preload("ground_up.gd").new()
 const Geography = preload("geography.gd")
 var initial = null
 var fresh = false
@@ -38,6 +40,14 @@ func setup(world):
 	life.pop.war = self
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not fresh and initial==null:
+		initial = read_slot(save_path,city.profile)
+	if initial!=null:
+		ground = initial.get("ground")!=null
+		live_caps = initial.live_caps
+	if ground:
+		live_caps = true
+		start.setup(self)
 	for npc in life.walkers:
 		if npc.member:
 			npc.team = city.gang(npc.block)
@@ -52,7 +62,9 @@ func setup(world):
 	projects.setup(self)
 	for i in deployment.bases:
 		projects.headquarters(i)
-	if live_caps:
+	if ground:
+		start.seed()
+	elif live_caps:
 		life.pop.opening_strength(self)
 	add_child(org)
 	org.setup(self)
@@ -60,6 +72,8 @@ func setup(world):
 		restore()
 	for g in city.GANGS.size():
 		org.fill(g,false)
+	if ground:
+		start.staff()
 	if not restored and (org.team!=0 or city.gang(city.geo.start_block)!=org.team or fronts.battles.has(city.geo.start_block)):
 		reset_player()
 
@@ -89,7 +103,7 @@ func snapshot():
 	var pos = city.player.position
 	var car = life.cars.find(life.riding)
 	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
-	return {"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
+	return {"ground":start.pack() if ground else null,"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
 		"projects":projects.pack(),"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
 		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
@@ -143,6 +157,19 @@ static func read_slot(path,profile):
 		return null
 	if not data.org.names is Array or not data.org.people is Dictionary:
 		return null
+	if data.get("ground")!=null:
+		var mode = data.ground
+		if not mode is Dictionary or not mode.has_all(["factories","treasury","wallet","accounts","reserves","customers","elapsed","home"]):
+			return null
+		if not mode.wallet is Dictionary or not mode.wallet.has_all(["goods","cash","earned"]) or not mode.factories is Dictionary:
+			return null
+		for key_name in mode.factories:
+			var ix = int(key_name)
+			var f = mode.factories[key_name]
+			if ix<0 or ix>=data.owners.size() or not f is Dictionary or not f.has_all(["id","team","stock","progress"]):
+				return null
+			if f.team!=data.owners[ix] or f.id<0 or f.id>=profile.data.buildings.size():
+				return null
 	if not data.has("live_caps") or not data.population.has_all(["hire_in","slots","serial","losses","arrivals","archive"]) or not data.fronts.has_all(["plan","reserve","rest","losses","fights"]):
 		return null
 	if not data.population.slots is Array or not data.fronts.fights is Array:
@@ -176,7 +203,7 @@ static func read_slot(path,profile):
 	return data
 
 func restore():
-	var data = initial if initial!=null else read_slot(save_path,city.profile)
+	var data = initial
 	initial = null
 	if data==null or data.population.slots.size()!=life.walkers.size():
 		return
@@ -217,6 +244,8 @@ func restore():
 			life.pop.replace_member(npc,city.gang(npc.block),npc.block)
 		else:
 			var post = int(data.get("posts",{}).get(npc.title,npc.block))
+			if ground and npc.ready<=0:
+				npc.body.show()
 			patrol(npc,post)
 			if npc.title in data.get("crew",[]):
 				npc.role = "crew"
@@ -227,6 +256,8 @@ func restore():
 
 	deployment.restore(data.deployment)
 	projects.restore(data.projects)
+	if ground:
+		start.restore(data.ground)
 	if live_caps:
 		life.pop.update_capacity()
 	fronts.restore(data.get("fronts",{}))
@@ -268,6 +299,8 @@ func border(i):
 
 func can_enlist(npc):
 	if npc==null or npc.role!="patrol" or npc.team!=org.team or npc.rank>org.player_rank or not fronts.standing(npc):
+		return false
+	if ground and start.protected_post(npc):
 		return false
 	var guards = 0
 	for other in roster:
@@ -541,6 +574,8 @@ func tick(delta,firing):
 		shoot()
 	fronts.tick(delta)
 	projects.tick(delta)
+	if ground:
+		start.tick(delta)
 	deployment.tick(delta)
 	if fronts.alerted<=0:
 		hp = minf(100,hp+delta*5)
@@ -643,6 +678,8 @@ func _draw():
 	if city==null:
 		return
 	status()
+	if ground:
+		start.draw()
 	var cam = city.camera
 	for npc in squad+rivals:
 		if not npc.body.visible:

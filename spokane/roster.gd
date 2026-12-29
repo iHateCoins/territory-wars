@@ -90,8 +90,8 @@ func refresh():
 	summary.add_theme_color_override("font_color",city.COLORS[org.team])
 	gang.clear()
 	for g in city.GANGS.size():
-		if city.GANGS[g]!="":
-			gang.add_item("%s   •   %d active   •   %d%% stable" % [city.GANGS[g],org.members(g).size(),org.war.fronts.stability(g)],g)
+		if city.GANGS[g]!="" and g!=org.war.start.NEUTRAL:
+			gang.add_item("%s   •   %d active   •   %d%% stable" % [city.GANGS[g],org.members(g).size()+int(org.war.ground and g==org.team),org.war.fronts.stability(g)],g)
 	gang.select(gang.get_item_index(org.team))
 	select_team(gang.selected)
 	ledger.text = "\n\n".join(org.events) if org.events.size() else "No changes yet. Promotions, losses and new gangs will appear here."
@@ -171,6 +171,11 @@ func show_member(index):
 	var npc = shown[index]
 	profile.text = "%s   /   %s\n%s   •   Home #%d\nAssigned #%d   •   Now %s\n\nLeadership    %d\nAmbition    %d\nGang loyalty    %d\nTrust in you    %d/3\nWins together    %d\n\nFriend    %s\n" % [npc.title,org.RANK[npc.rank],npc.role.capitalize(),npc.home_id+1,npc.block+1,city.war.deployment.location_name(npc),npc.leadership,npc.ambition,npc.loyalty,npc.trust,npc.wins,npc.friend]
 	profile.text += "Reputation    %d\nFire discipline    %s\n" % [npc.get("reputation",0),"Reckless" if npc.get("reckless",false) else "Cautious"]
+	if city.war.ground:
+		var start = city.war.start
+		var duty = "HQ guard" if start.guards.has(npc.title) else npc.role.capitalize()
+		var bag = start.accounts.get(npc.title,{})
+		profile.text += "Duty    %s\nPersonal cash    $%.2f\n" % [duty,bag.get("earned",0)/100.0]
 	if npc.grudge!="":
 		profile.text += "Remembers losing "+npc.grudge+"\n"
 	profile.text += "\n"+"\n\n".join(npc.history)

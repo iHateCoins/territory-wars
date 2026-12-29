@@ -109,6 +109,17 @@ func run():
 	verify(w.live_caps and w.roster.filter(w.org.active).size()==opening and w.roster.all(func(n):return n.role!="vacant" or not n.body.visible),"Vacancies restored")
 	await escape()
 	await press("main")
+	await press("ground")
+	await press("accept")
+	w = app.city.war
+	verify(w.ground and w.live_caps and w.org.members(0).size()==8,"Ground Up launch")
+	await escape()
+	await press("main")
+	await press("continue")
+	w = app.city.war
+	verify(w.restored and w.ground and w.start.factories.size()==3,"Ground Up continue")
+	await escape()
+	await press("main")
 	for path in [app.auto_path,app.manual_path]:
 		DirAccess.remove_absolute(path)
 	app.free()

@@ -42,7 +42,7 @@ func layout():
 	var scale_factor = minf(1.0,minf(screen.size.x/440.0,screen.size.y/590.0))
 	var left = maxf(22.0,screen.size.x*0.075)
 	panel.scale = Vector2.ONE*scale_factor
-	panel.position = Vector2(left,screen.size.y/2-(102 if city else 48)*scale_factor)
+	panel.position = Vector2(left,screen.size.y/2-(102 if city else 80)*scale_factor)
 	panel.size = Vector2(320,0)
 	notice.scale = panel.scale
 	notice.position = Vector2(left,panel.position.y+panel.get_combined_minimum_size().y*scale_factor+14*scale_factor)
@@ -139,7 +139,7 @@ func menu(message=""):
 	notice.text = message
 	if confirm:
 		action("cancel","Cancel")
-		action("accept",{"influence":"Start influence campaign","new":"Start new game","load":"Load saved game","quit":"Exit game","save":"Replace manual save"}[confirm])
+		action("accept",{"ground":"Start Ground Up","influence":"Start influence campaign","new":"Start new game","load":"Load saved game","quit":"Exit game","save":"Replace manual save"}[confirm])
 	elif city:
 		city.release_trigger()
 		city.war.finish_write()
@@ -150,17 +150,18 @@ func menu(message=""):
 		action("main","Main menu")
 		action("quit","Exit game")
 		if not message:
-			notice.text = "%s   •   Main menu and Exit update only the autosave." % ("Influence" if city.war.live_caps else "Standard")
+			notice.text = "%s   •   Main menu and Exit update only the autosave." % ("Ground Up" if city.war.ground else "Influence" if city.war.live_caps else "Standard")
 	else:
 		var automatic = War.read_slot(auto_path,profile)
 		var manual = War.read_slot(manual_path,profile)
 		action("continue",slot_text("Continue",automatic),automatic!=null)
 		action("new","New game   /   Standard")
+		action("ground","New game   /   Ground Up",not preload("ground_up.gd").starts(map).is_empty())
 		action("influence","New game   /   Influence")
 		action("load",slot_text("Load game",manual),manual!=null)
 		action("quit","Exit game")
 		if not message:
-			notice.text = "Influence limits local recruitment. Continue opens the autosave. Load opens your manual save."
+			notice.text = "Ground Up   •   Start as a Recruit with eight allies, one block and a factory."
 			if (not automatic and FileAccess.file_exists(auto_path)) or (not manual and FileAccess.file_exists(manual_path)):
 				notice.text = "An incompatible or damaged save was skipped."
 	for b in panel.get_children():
@@ -178,7 +179,7 @@ func choose(id):
 	confirm = ""
 	if not accepted:
 		var warning = ""
-		if id in ["new","influence"] and FileAccess.file_exists(auto_path):
+		if id in ["new","ground","influence"] and FileAccess.file_exists(auto_path):
 			warning = "Replace the current autosave? Your manual save will be kept."
 		if id=="load":
 			warning = "Restore the manual save and replace current autosave progress?"
@@ -199,9 +200,9 @@ func choose(id):
 		"save":
 			var ok = War.write_snapshot(manual_path,city.war.snapshot())
 			menu("Manual save complete." if ok else "Save failed. Check available space.")
-		"new","influence","continue","load","main","quit":
+		"new","ground","influence","continue","load","main","quit":
 			loading = true
-			notice.text = "Loading…" if id in ["new","influence","continue","load"] else "Closing…"
+			notice.text = "Loading…" if id in ["new","ground","influence","continue","load"] else "Closing…"
 			transition.call_deferred(id)
 
 func transition(id):
@@ -235,8 +236,9 @@ func transition(id):
 		city.profile = profile
 		city.war.save_path = auto_path
 		city.war.initial = data
-		city.war.fresh = id in ["new","influence"]
-		city.war.live_caps = id=="influence"
+		city.war.fresh = id in ["new","ground","influence"]
+		city.war.ground = id=="ground" or (data!=null and data.has("ground") and data.ground!=null)
+		city.war.live_caps = id=="influence" or city.war.ground
 		add_child(city)
 		screen.hide()
 		if id!="continue":

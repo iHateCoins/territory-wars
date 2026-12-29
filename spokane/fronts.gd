@@ -136,6 +136,8 @@ func nearby(team,source,goal,defending=false):
 	for n in list:
 		if n.block==source and defending:
 			eligible_units.append(n)
+		elif war.ground and war.start.protected_post(n):
+			continue
 		elif counts.get(n.block,0)>war.deployment.minimum(n.block) and inside(n.body.position,n.block):
 			eligible_units.append(n)
 			counts[n.block] -= 1
@@ -147,6 +149,8 @@ func plan():
 	var ready = {}
 	for i in city.blocks.size():
 		var g = city.gang(i)
+		if g==war.start.NEUTRAL:
+			continue
 		if not ready.has(g):
 			ready[g] = eligible(g)
 		if not ready[g] or battles.has(i) or war.projects.building(i):
@@ -158,7 +162,7 @@ func plan():
 			var mid = links[Vector2i(i,j)]
 			var push = nearby(g,i,mid)
 			var guards = nearby(d,j,mid,true)
-			if push.size()<2 or push.size()+1<guards.size():
+			if push.size()<(1 if d==war.start.NEUTRAL else 2) or push.size()+1<guards.size():
 				continue
 			var value = stability(g)-stability(d)*0.3+9*(mini(4,push.size())-mini(4,guards.size()))
 			if value>best:
@@ -212,11 +216,17 @@ func assign(f,n):
 
 func reinforce(f):
 	for team in [f.attack,f.owner]:
+		if team==war.start.NEUTRAL:
+			continue
 		# A depleted AI gang finishes its current push with those already
 		# committed. Keep player-led pushes and defensive backup available.
 		if team==f.attack and f.elapsed>=hold_time and not (f.involved and team==war.org.team) and stability(team)<STABILITY_MIN:
 			continue
 		var reserve = mini(MAX_SIDE,ceili(war.life.pop.quotas[f.block if team==f.owner else maxi(0,f.source)]*0.53))
+		if war.ground and team==f.attack:
+			reserve = maxi(reserve,2)
+		if f.owner==war.start.NEUTRAL:
+			reserve = 1
 		if team==f.owner:
 			reserve = maxi(reserve,war.deployment.minimum(f.block))
 		for n in f.units:
@@ -389,7 +399,7 @@ func resolve(f,taken):
 	for n in f.units:
 		if not war.org.active(n):
 			continue
-		if n.team==winner and f.entered and n not in war.squad:
+		if n.team==winner and f.entered and n not in war.squad and f.owner!=war.start.NEUTRAL:
 			n.reputation += 10
 		stand_down(n)
 		if taken and n.team==winner and inside(n.body.position,i):
@@ -399,7 +409,7 @@ func resolve(f,taken):
 	if taken:
 		war.org.clear_post(i,loser)
 
-	if winner==war.org.team and f.involved and f.entered:
+	if winner==war.org.team and f.involved and f.entered and f.owner!=war.start.NEUTRAL:
 		war.org.won(i)
 		result += "   +10 respect"
 		if taken and not war.squad.is_empty():
@@ -575,6 +585,8 @@ func trespass():
 			groups[i] = []
 		groups[i].append(n)
 	for i in groups:
+		if city.gang(i)==war.start.NEUTRAL:
+			continue
 		var local_player = player_block==i and city.gang(i)!=war.org.team
 		var intruders = groups[i]
 		var point = city.player.position if local_player else intruders[0].body.position

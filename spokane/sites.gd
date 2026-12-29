@@ -30,6 +30,9 @@ func headquarters(i):
 	for candidate in ids:
 		if city.geo.buildings[candidate].floor_area>city.geo.buildings[id].floor_area:
 			id = candidate
+	if war.ground:
+		id = war.start.address(city.geo,i)[0]
+		war.start.open_site(i)
 	sites[i] = {"team":city.gang(i),"building":id,"left":0.0}
 	mark(i)
 
@@ -169,6 +172,8 @@ func begin(team,i,id):
 	return true
 
 func captured(i,was_hq=false):
+	if war.ground:
+		war.start.lost(i)
 	if war.live_caps:
 		securing[i] = SECURE
 	if sites.has(i):
@@ -227,7 +232,7 @@ func tick(dt):
 		if plan_in<=0:
 			plan_in = 30.0
 			for team in city.GANGS.size():
-				if team!=war.org.team and city.owners.has(team):
+				if team!=war.org.team and team!=war.start.NEUTRAL and city.owners.has(team):
 					plan(team)
 
 # Limited site selection for rival gangs. Compare the recruit capacity
