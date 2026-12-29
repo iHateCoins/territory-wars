@@ -87,7 +87,9 @@ func finish_batch(solid=false,architecture=true):
 		mesh_node.add_child(caster)
 	else:
 		var paving := ShaderMaterial.new()
-		paving.shader = preload("district.gdshader")
+		paving.shader = preload("pavement.gdshader")
+		paving.set_shader_parameter("aggregate",preload("asphalt.webp"))
+		mesh_node.name = "Streets"
 		mesh_node.material_override = paving
 	add_child(mesh_node)
 	if solid:

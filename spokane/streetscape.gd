@@ -1,5 +1,6 @@
 extends RefCounted
 
+var pavement = preload("pavement.gd").new()
 var junctions := {}
 var crossings := 0
 var equipment := 0
@@ -92,59 +93,7 @@ func roads(w):
 	for point in edges:
 		if edges[point].size()>=3:
 			junctions[point] = edges[point].keys()
-	w.batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	w.quad(Vector3.ZERO,Vector3(w.geo.size.x,0,0),Vector3(w.geo.size.x,0,w.geo.size.y),Vector3(0,0,w.geo.size.y),Color("747771"))
-	for line in w.CITY.roads:
-		var progress = 0.0
-		for j in range(1,line.size()):
-			var a = w.v(line[j-1],0.03)
-			var b = w.v(line[j],0.03)
-			var axis = (b-a).normalized()
-			var side = axis.cross(Vector3.UP)
-			var length = a.distance_to(b)
-			w.strip(a-axis*2,b+axis*2,16,Color("b3aca1"))
-			for sign_value in [-1,1]:
-				var offset = side*5.64*sign_value+Vector3.UP*0.012
-				w.strip(a+offset,b+offset,0.25,Color("d9d0bd"))
-			var lift = Vector3.UP*0.04
-			w.strip(a-axis*2+lift,b+axis*2+lift,11,Color("404752"))
-			var k = fposmod(-progress,6.0)
-			while k<length:
-				var center = a+axis*k+Vector3.UP*0.075
-				if not near_junction(center,11.5):
-					w.strip(center-axis*1.32,center+axis*1.32,0.15,Color("efc576"))
-				k += 6
-			for n in range(0,int(length),3):
-				var p = a+axis*n
-				if near_junction(p,11):
-					continue
-				for sign_value in [-1,1]:
-					var edge = side*sign_value
-					var curb = p+edge*5.8+Vector3.UP*0.013
-					w.strip(curb,curb+edge*2.15,0.045,Color("817e78"))
-					if n%33==12 and n+5<length:
-						lamp(w,p+edge*5.95,edge)
-						if sign_value==1:
-							box(w,p+edge*5.97+axis*2.3,Vector3(0.61,0.91,0.61),Color("326258"))
-			progress += length
-	for point in junctions:
-		var base = Vector3(point.x,0.115,point.y)
-		for tip in junctions[point]:
-			var axis = Vector3(tip.x-point.x,0,tip.y-point.y).normalized()
-			var side = axis.cross(Vector3.UP)
-			var mid = base+axis*7.55
-			var blocked = false
-			for other in junctions:
-				if other!=point and other.distance_to(Vector2(mid.x,mid.z))<10:
-					blocked = true
-					break
-			if blocked:
-				continue
-			for n in range(-5,6):
-				var p = mid+side*n*0.91
-				w.strip(p-axis*1.02,p+axis*1.02,0.46,Color("e2e1d5"))
-			crossings += 1
-	w.finish_batch(false,false)
+	pavement.build(w,self,edges)
 
 func rooftop(w,poly,h):
 	var interiors = Geometry2D.offset_polygon(poly,-3.3)
