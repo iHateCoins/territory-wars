@@ -1,4 +1,7 @@
-# Territory Wars world bible
+# Hostile Acquisition — World Bible
+
+**Working title** · Hostile Acquisition  
+**Tagline** · Brought to you by Novapic™
 
 This is the design reference for the setting, terminology and Syndicate rules. It includes information that characters do not know. It describes the intended game world and makes no claims about which features are playable yet.
 
