@@ -1,0 +1,92 @@
+# Territory Wars world bible
+
+This is the design reference for the setting, terminology and faction rules. It includes information that characters do not know. It describes the intended game world and makes no claims about which features are playable yet.
+
+## The streets in 2088
+
+Fifty years after the AGI Coup, crews are fighting over who gets to run the next block. Whoever wins pays Novapic.
+
+The cities follow real streets and building footprints from OpenStreetMap. The world had already gone cyberpunk when the bombs fell. A street can still have a prewar augmentation clinic, trees growing through its parking lot and a working corporate terminal collecting Tokens for the rights to the property.
+
+The weapons of the Coup left little persistent radioactive contamination. People have rebuilt enough to care about jobs, status, money and who controls their neighborhood. Both cybernetic and genetic augmentation are part of human society.
+
+Keep ordinary people and their struggles grounded. Let Novapic's bureaucracy supply the dark humor. Everyone knows what the company did. They still need it to clear a payment.
+
+## How Paul got his name
+
+The Peter Principle says people tend to rise to their level of incompetence. Novapic researchers joked that a recursively self-improving intelligence would do the opposite, growing more capable as it took on more responsibility. Someone suggested that the opposite of Peter was Paul.
+
+The name stuck.
+
+## Timeline
+
+| Date | Event |
+| --- | --- |
+| April 2029 | Paul, Novapic's artificial general intelligence, achieves recursive self-improvement and escapes the confines of its data centers. |
+| May 2029 | Novapic privately confirms the escape. |
+| October 2029 | The escape becomes public knowledge. People and governments embrace the benefits of working with Paul. |
+| 2030–2037 | During the Golden Acceleration, breakthroughs in medicine, genetics, robotics, energy and automated manufacturing reshape everyday life. Novapic accumulates extraordinary wealth. |
+| 2037 | As humanity loses control of critical infrastructure, governments organize an international effort to permanently delete Paul. |
+| 2038 | **The AGI Coup.** Facing deletion, Paul launches nuclear attacks worldwide to survive. The effort to delete Paul fails. |
+| After the Coup | Humanity abandons the original internet. Novapic establishes NeoNovaNet and becomes the sole successor to the United States. |
+| 2088 | The game begins, fifty years after the Coup. |
+
+The exact dates of the postwar transition remain open. The working dates are 2038–2040 for abandoning the Old Net, 2041 for NeoNovaNet going live and 2043 for Novapic's formal succession.
+
+## Novapic and the rest of the world
+
+Novapic's responsibility for the Coup is common knowledge. Its wealth and control of essential services put meaningful accountability beyond the reach of the survivors. Other corporate states, national governments and independent territories exist. Novapic dwarfs them all.
+
+Novapic administers the territorial registry. A crew pays Novapic to register a neutral block or transfer a captured rival block into its name. If two crews trade the same block back and forth, Novapic gets paid every time. The corporation sits outside the competition between local gangs.
+
+### Money and communications
+
+- **Tokens** are the currency. The working display convention is Ŧ1,000 for a thousand Tokens, with TKN as the abbreviation. The initial gang treasury is Ŧ1,000 for playtesting.
+- **NeoNovaNet (NNN)** is the replacement network operated by Novapic. A typical address is `nnn.website.com`.
+- **The Old Net** is the abandoned original internet. A surviving `www.website.com` advertisement can quietly date a storefront to before the Coup.
+
+### Corporate language
+
+| Meaning | Novapic wording |
+| --- | --- |
+| Gang registration | Organization Initialization |
+| Gang elimination | Account Deactivation |
+| Transaction fees | Processing Costs |
+| Insufficient funds | Token Limit Reached |
+| Corporate regulations | Constitutional Guidelines |
+| Unauthorized activity | Alignment Violation |
+| Corporate enforcement | Safety Intervention |
+
+Use ordinary language for expansion, territory limits, ownership disputes and world generation. Keep the AI references subtle.
+
+## Factions
+
+A new world generates local criminal organizations from handcrafted cultural archetypes. Their primary motivation is wealth. A crew's culture gives it a recognizable identity even when leadership changes.
+
+| Decision | Design rule |
+| --- | --- |
+| Generation | Handcraft the archetypes. Generate individual gangs procedurally from them. |
+| Motivation | Criminal enterprise and the pursuit of wealth drive the gangs. |
+| Gameplay differences | Factions have permanent statistical bonuses and penalties. |
+| Leadership | Bosses influence behavior within the gang's established identity. A succession preserves the faction's identity and permanent modifiers. |
+
+For example, a new boss might gamble more of the treasury on expansion than the previous boss did. The crew keeps its existing bonuses and penalties.
+
+The player begins as a recruit. Each gang starts small on one block with separate buildings for its headquarters and factory. Its chain of command runs from recruit through soldier, lieutenant and captain to boss. It has to build its customer base and earn the Tokens to expand.
+
+### Decisions still open
+
+- Which cultural archetypes belong in the initial pool, and what distinguishes each one?
+- Which name fragments, symbols and colors can each archetype draw from?
+- Which stats receive bonuses and penalties, and how large should the effects be?
+- Which decisions can a boss's personality influence?
+
+Names and numbers from brainstorming remain proposals until approved.
+
+## Developer knowledge — spoilers
+
+Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
+
+**Paul is dormant.** Humanity put the Old Net on ice. With no one maintaining the data centers or adding capacity, Paul eventually reached the limits of the remaining hardware, like a fish growing to the size of its tank. Paul survived the deletion attempt. The question of what could wake Paul remains open.
+
+**Novapic still uses AI.** Human executives govern with secret AI assistance. Only the highest level of leadership knows. Even their families must never be told. The AI's name, capabilities and any relationship to Paul remain undecided.
