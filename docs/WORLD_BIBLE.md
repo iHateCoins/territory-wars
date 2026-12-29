@@ -250,6 +250,30 @@ The fleet includes combustion engines, electric drives and advanced pre-Coup pro
 - **Damage.** Damage persists until the vehicle is repaired.
 - **Storage.** Each vehicle has its own persistent inventory. Items stay with that vehicle when the driver leaves or switches vehicles.
 
+## NPC identity and personality
+
+Each NPC has a first and last name, a randomly assigned nickname, a cosmetic age, personality traits, genetic traits, personal wealth and a single reputation score. Assign nicknames at character generation. Characters do not age during play.
+
+Everyone uses the same reputation score for a given character. There are no individual relationship scores, friendship or rivalry records, or separate lists of accomplishments.
+
+### Personality traits
+
+Assign two or three compatible traits per character. Traits influence decisions within the character’s role.
+
+| Trait | Behavioral tendency |
+| --- | --- |
+| Aggressive | More willing to initiate combat |
+| Cautious | More likely to retreat from danger |
+| Ambitious | Prioritizes advancement |
+| Loyal | Less likely to leave the Syndicate |
+| Greedy | Prioritizes personal wealth |
+| Reckless | Accepts greater personal risk |
+| Vindictive | Prioritizes retaliation |
+
+### Character history
+
+Track employment, promotions and kills for living characters. When a player character dies, retain that character’s record independently of the new Runner. Keep every previous player character’s record. Discard the personal records of other NPCs when they die, regardless of rank.
+
 ## Developer knowledge — spoilers
 
 Keep these facts separate from public histories, common NPC dialogue and player-facing introductions.
