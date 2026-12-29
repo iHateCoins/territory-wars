@@ -94,9 +94,9 @@ The Executive has five powers.
 4. Break a reputation tie between eligible candidates when a position opens. Without both a vacancy and a tie, the Executive has no discretionary promotion choice.
 5. Set rules for engaging civilians.
 
-### Leaving a Syndicate
+### Leaving a Syndicate and obtaining a license
 
-A departing member pays a separation fee and automatically becomes an enemy of the former Syndicate. Paying the fee does not prevent hostility. The fee amount and recipient remain open.
+Novapic controls who can form a Syndicate. A departing member pays the mandatory separation fee directly to Novapic. That same payment buys the business license to found a new Syndicate. The former Syndicate automatically treats the departing member as an enemy. The fee amount remains open.
 
 ### Names, colors and emblems
 
@@ -152,6 +152,22 @@ Keep these out of generation until both sides of the tradeoff work. Cybernetic a
 - Refine the shared naming pools, palette and emblem set.
 - Decide how overlapping modifiers combine and balance the provisional percentages.
 - Define the settings for Executive policies and how personality guides NPC Executives within those limits.
+
+## Products and the criminal economy
+
+Novapic licenses the Syndicate. Selling Rush remains illegal under its Constitutional Guidelines, and Novapic deliberately ignores the trade.
+
+### Initial product — Rush
+
+Rush is the sole product. Factories produce it, Runners sell it to civilians, and the Executive sets the price. All Rush has the same quality.
+
+Demand is universal. Every civilian is a potential customer, with no preference filter. This does not guarantee a sale on every approach.
+
+Rush serves only as an economic commodity. Neither players nor NPCs can use it as a consumable for gameplay effects.
+
+### Planned expansion
+
+Future designs will add product variety, differences in quality and individual civilian preferences. Additional product names, quality mechanics and preference rules remain open.
 
 ## Developer knowledge — spoilers
 
