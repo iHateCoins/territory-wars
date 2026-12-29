@@ -8,7 +8,7 @@ Fifty years after the AGI Coup, Syndicates are fighting over who gets to run the
 
 The cities follow real streets and building footprints from OpenStreetMap. The world had already gone cyberpunk when the bombs fell. A street can still have a prewar augmentation clinic, trees growing through its parking lot and a working corporate terminal collecting Tokens for the rights to the property.
 
-The weapons of the Coup left little persistent radioactive contamination. People have rebuilt enough to care about jobs, status, money and who controls their neighborhood. Both cybernetic and genetic augmentation are part of human society.
+The weapons of the Coup left little persistent radioactive contamination. People have rebuilt enough to care about jobs, status, money and who controls their neighborhood. Some people are born with enhanced genetic traits. Anyone who can afford cybernetics can acquire them.
 
 Keep ordinary people and their struggles grounded. Let Novapic's bureaucracy supply the dark humor. Everyone knows what the company did. They still need it to clear a payment.
 
@@ -184,6 +184,19 @@ The **Legacy Pistol** is the only weapon in the initial roster. Its manufacturer
 ### Planned expansion
 
 The weapon catalog will expand to include additional weapon types and prices. The Legacy Pistol’s caliber, purchase price and how a new Runner obtains their first pistol remain open.
+
+## Cybernetics and genetic traits
+
+These rules apply to the player and NPCs. Implementation is planned for a later stage.
+
+| Feature | Design rule |
+| --- | --- |
+| Cybernetic augmentation | Each modification is permanent and irreversible. Once installed, an implant cannot be removed or swapped. |
+| Genetic enhancements | Characters are born with their genetic traits. The game determines them during character generation. They cannot be purchased later. |
+| Complications | Each additional cybernetic modification increases the risk of complications. |
+| Access | Anyone who can afford a cybernetic modification can buy it, regardless of rank, reputation or territorial control. |
+
+The types of complications, their effects and how quickly risk increases remain open.
 
 ## Developer knowledge — spoilers
 
