@@ -81,7 +81,7 @@ func run():
 		ai.engage([enemy],true,true)
 		w.advance_shots(0.3)
 	check(not civ.body.visible and w.hp==88,"Reckless shooter still respects physical collisions")
-	check(w.respect==before and enemy.reputation==-15 and w.org.promotion_weight(enemy)<odds,"Only shooter loses reputation and promotion weight")
+	check(w.respect==before and enemy.reputation==-7 and w.org.promotion_weight(enemy)<odds,"Only shooter loses reputation and promotion weight")
 	var index = enemy.index
 	w.save_state()
 	city.free()
@@ -90,7 +90,7 @@ func run():
 	root.add_child(city)
 	city.set_physics_process(false)
 	var saved = city.war.roster[index]
-	check(city.war.restored and saved.reputation==-15 and saved.reckless,"Fire discipline and reputation survive reload")
+	check(city.war.restored and saved.reputation==-7 and saved.reckless,"Fire discipline and reputation survive reload")
 	city.free()
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)

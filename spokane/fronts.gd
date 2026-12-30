@@ -424,6 +424,20 @@ func move_unit(n,delta):
 	n.body.rotation.y = atan2(-dir.x,-dir.z)
 	n.body.position = p.move_toward(dest,delta*6)
 
+# Snapshot presence before patrol reassignment or HQ succession moves anyone.
+func capture_rep(i,winner,old_owner):
+	var points = war.org.NEUTRAL_CAPTURE_REP if old_owner==war.start.NEUTRAL else war.org.RIVAL_CAPTURE_REP
+	var present = winner==war.org.team and war.hp>0 and inside(city.player.position,i)
+	if present:
+		war.org.award(null,points)
+	for n in war.roster:
+		if n.team!=winner or n.hp<=0 or not war.org.active(n):
+			continue
+		var passenger = war.life.riding!=null and n.role=="crew" and n.down<=0
+		if (passenger and present) or (not passenger and n.body.visible and inside(n.body.position,i)):
+			war.org.award(n,points)
+	return points if present else 0
+
 func resolve(f,taken):
 	var i = f.block
 	battles.erase(i)
@@ -433,12 +447,13 @@ func resolve(f,taken):
 	losses[loser] = losses.get(loser,0.0)+8.0
 	var result = city.GANGS[winner]+(" captured" if taken else " held")+" #%d" % (i+1)
 	if taken:
+		var reward = capture_rep(i,winner,loser)
+		if reward:
+			result += "   +%d REP" % reward
 		city.owners[i] = winner
 	for n in f.units:
 		if not war.org.active(n):
 			continue
-		if n.team==winner and f.entered and n not in war.squad and f.owner!=war.start.NEUTRAL:
-			n.reputation += 10
 		stand_down(n)
 		if taken and n.team==winner and inside(n.body.position,i):
 			war.patrol(n,i)
@@ -449,7 +464,6 @@ func resolve(f,taken):
 
 	if winner==war.org.team and f.involved and f.entered and f.owner!=war.start.NEUTRAL:
 		war.org.won(i)
-		result += "   +10 respect"
 		if taken and not war.squad.is_empty():
 			war.patrol(war.squad.pop_back(),i)
 	war.org.record(result)

@@ -237,7 +237,7 @@ func strike(npc,velocity,player_driving=false):
 		return
 	if npc.member and npc.team!=city.war.org.team and player_driving:
 		city.war.fronts.provoke(npc)
-		city.war.damage(npc,speed*3.5,impulse)
+		city.war.damage(npc,speed*3.5,impulse,{"personal":true,"team":city.war.org.team})
 		if npc.role=="dead":
 			return
 	npc.down = 2.2

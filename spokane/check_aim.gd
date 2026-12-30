@@ -114,7 +114,7 @@ func run():
 	verify(civ.hp==6 and war.hp==health and war.shots.is_empty(),"Pedestrian stops enemy round before player")
 	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team,false,near)
 	war.advance_shots(0.3)
-	verify(not civ.body.visible and civ in pop.pending and pop.civilian_losses==losses+1 and war.hp==health and war.respect==reputation,"Fatal NPC hit stops round and preserves player reputation")
+	verify(not civ.body.visible and civ in pop.pending and pop.civilian_losses==losses+1 and war.hp==health and war.respect==reputation-1,"Fatal NPC hit stops round and preserves player reputation")
 	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team,false,near)
 	war.advance_shots(0.3)
 	verify(war.hp==health-12,"Next shot clears the now empty lane")
@@ -129,5 +129,15 @@ func run():
 	war.launch(far.body.position,Vector3.RIGHT,12,Color.WHITE,far.team,false,far)
 	war.advance_shots(0.3)
 	verify(near.team==far.team and near.hp==28 and far.hp==40 and ally.hp==40,"Same-gang NPC blocks friendly shot")
+	verify(war.respect==reputation-2 and ally.reputation==-2 and far.reputation==-1 and near.reputation==-6,"Each shooter owns their penalties")
+	ally.hp = 20
+	war.shoot()
+	war.advance_shots(0.3)
+	verify(war.respect==reputation-7,"Fatal ally shot costs five only")
+	near.hp = 20
+	war.fronts.reindex()
+	war.shoot()
+	war.advance_shots(0.3)
+	verify(war.respect==reputation-2,"Enemy kill earns five")
 	quit(1 if failed else 0)
 

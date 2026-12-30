@@ -1,6 +1,5 @@
 extends RefCounted
 
-const CIVILIAN_PENALTY = 15
 const TRAINING = 38.0
 var hire_in = 6.0
 var totals := []
@@ -77,18 +76,21 @@ func refresh_civilian(n):
 func civilian_hit(n,amount,impulse,personal=true,shooter=null):
 	if not n.body.visible or n.member:
 		return
+	if amount<=0 or n.hp<=0:
+		return
 	n.hp -= amount
+	if personal or shooter!=null:
+		war.org.score_hit(null if personal else shooter,true,n.hp<=0)
 	if n.hp>0:
 		return
 	war.city.impact.ragdoll(n.body.position,n.body,impulse,6)
 	civilian_losses += 1
+	var penalty = war.org.KILL_PENALTY
 	if personal:
-		war.respect -= CIVILIAN_PENALTY
-		war.org.record(n.title+" killed on #%d. Reputation −%d." % [n.block+1,CIVILIAN_PENALTY])
-		life.say("Civilian killed   •   −%d reputation" % CIVILIAN_PENALTY)
+		war.org.record(n.title+" killed on #%d. Reputation %d." % [n.block+1,penalty])
+		life.say("Civilian killed   •   %d reputation" % penalty)
 	elif shooter!=null:
-		shooter.reputation -= CIVILIAN_PENALTY
-		war.org.record("%s killed civilian %s. Reputation −%d." % [shooter.title,n.title,CIVILIAN_PENALTY],shooter)
+		war.org.record("%s killed civilian %s. Reputation %d." % [shooter.title,n.title,penalty],shooter)
 	else:
 		war.org.record(n.title+" killed in crossfire on #%d." % [n.block+1])
 	refresh_civilian(n)

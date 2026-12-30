@@ -335,8 +335,13 @@ Friendly fire is live. Rounds can injure or kill your own crew, and
 allied gunfire can hit you. NPCs still aim at enemies.
 Vehicles and buildings provide cover. Pedestrians intercept player, crew
 and rival shots alike. Even a fatal hit stops the round.
-Each civilian killed by your shots or your car costs 15 reputation.
-NPC crossfire counts toward civilian losses without costing you reputation.
+Reputation follows the person responsible. Each unit sold to a customer
+earns 1 point. Cash handoffs do not count again. An enemy kill earns 5.
+A nonfatal shot to a civilian or ally costs 1. A fatal hit costs 5 instead,
+with earlier hits scored separately. The same kill values apply when driving.
+When a block changes hands, members of the winning gang inside it earn
+25 for rival territory or 5 for neutral land. Ordering from elsewhere,
+leaving before the takeover or holding an existing block earns no capture points.
 
 M7.3.3 • Fire discipline
 Most allies and rivals check the shot path for pedestrians before firing.
@@ -344,8 +349,7 @@ They can choose a clear secondary target, shift sideways or diagonally
 within the same area, or hold fire and reassess. Movement after launch
 can still put a civilian in the line of fire. A small minority (4% target)
 are reckless and disregard pedestrian risk. Their bullets still stop on hit.
-H shows personal reputation and fire discipline. Winning battle participants
-earn 10 reputation and the shooter loses 15 for a civilian death.
+H shows personal reputation, scoring rules and fire discipline.
 Reputation modifies promotion odds. New recruits start at zero.
 
 Vehicles transfer momentum and rotate on offset impacts. Traffic tries
@@ -416,7 +420,6 @@ Each attacker regroups for 70 seconds after a fight. The player's independent ga
 player. If you lose your last block, enter, clear and hold a rival block.
 Money and equipment are future inputs. See spokane/fronts.gd for tuning.
 
-Earn 10 respect for a successful capture or defense you participated in.
 Autosaves retain roster changes, casualties, territory, and active fronts.
 Checkpoints restore player position, health, zoom and the occupied car
 at rest. Patrol routes and traffic are rebuilt. Projectiles and temporary physics

@@ -43,7 +43,8 @@ func run():
 		quit(1)
 		return
 	var torso = npc.torso
-	verify(torso.get_parent().get_child_count()==11,"Six bodies and five joints")
+	var rig = torso.get_parent().get_children()
+	verify(rig.filter(func(n):return n is RigidBody3D).size()==6 and rig.filter(func(n):return n is PinJoint3D).size()==5,"Six bodies and five joints")
 	for j in 45:
 		await physics_frame
 	print("Torso ",torso.position,torso.global_position)
@@ -79,5 +80,5 @@ func run():
 	npc.body.position = start+Vector3.FORWARD*1.9
 	await physics_frame
 	impact.sweep(src,Vector3.FORWARD*13,0.016)
-	verify(scene.war.respect==-15 and life.pop.civilian_losses==1,"Player vehicle civilian death")
+	verify(scene.war.respect==-5 and life.pop.civilian_losses==1,"Player vehicle civilian death")
 	quit(1 if failed else 0)

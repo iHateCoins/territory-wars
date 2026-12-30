@@ -309,7 +309,8 @@ func district(i):
 		blocks[i] = {"gross":0,"buyers":{}}
 	return blocks[i]
 
-func sell(person,bag):
+func sell(person,bag,seller=null):
+	war.org.award(seller,war.org.GOOD_REP)
 	var row = ledger.book(city.gang(person.block))
 	row.gross += PRICE
 	row.sales += PRICE
@@ -395,7 +396,7 @@ func interact():
 			hint = "[B]  Sell one unit   ·   $10"
 			if request:
 				sell(buyer,wallet)
-				war.life.say("Sold 1 unit   •   $10 to deliver")
+				war.life.say("Sold 1 unit   •   $10 to deliver   •   +%d REP" % war.org.GOOD_REP)
 			return
 	if wallet.cash>0 and (wallet.goods==0 or soldier==null or region(g,i)!=region(g,wallet.origin)):
 		if soldier!=null:
@@ -664,7 +665,7 @@ func work():
 							break
 			if buyer!=null:
 				if close_to(p,buyer.body.position):
-					sell(buyer,b)
+					sell(buyer,b,n)
 				else:
 					n.errand = buyer.body.position
 					continue

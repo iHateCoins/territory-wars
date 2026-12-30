@@ -453,7 +453,12 @@ func launch(origin,direction,power,color,team,personal=false,shooter=null):
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
 		"damage":power,"color":color,"team":team,"personal":personal,"shooter":shooter})
 
-func damage(victim,power,impulse):
+func damage(victim,power,impulse,source=null):
+	if source!=null and (source.get("personal",false) or source.get("shooter")!=null):
+		var health = hp if victim==null else victim.hp
+		var team = org.team if victim==null else victim.team
+		if health>0 and power>0:
+			org.score_hit(source.get("shooter"),source.team==team,power>=health)
 	if victim==null:
 		hp = maxf(0,hp-power)
 		fronts.alerted = 5
@@ -506,7 +511,7 @@ func hit_vehicle(body,shot):
 		victim.body.position = body.position
 	fronts.alerted = 5
 	dirty = true
-	damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+	damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot)
 
 # Sweep each travelled segment. Moving targets can dodge after launch.
 func advance_shots(delta):
@@ -552,7 +557,7 @@ func advance_shots(delta):
 			else:
 				if shot.personal and victim!=null:
 					fronts.provoke(victim)
-				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot)
 		elif not wall.is_empty():
 			if wall.collider.has_meta("vehicle"):
 				hit_vehicle(wall.collider,shot)

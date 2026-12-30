@@ -61,7 +61,7 @@ func run():
 	for j in 2:
 		w.shoot()
 		w.advance_shots(0.11)
-	check(w.respect==125 and pop.civilian_losses==1 and civ.title!=label and org.player_rank==rank_before,"Civilian fatality costs 15 without demotion")
+	check(w.respect==134 and pop.civilian_losses==1 and civ.title!=label and org.player_rank==rank_before,"Civilian hit and fatal shot cost 6 without demotion")
 	var nav = w.fronts.nav
 	var start = Vector3(351,0,380)
 	var end = Vector3(351,0,320)
@@ -83,7 +83,7 @@ func run():
 	root.add_child(city)
 	city.set_physics_process(false)
 	await physics_frame
-	check(city.war.org.player_rank==rank_before and city.war.respect==125,"Career and reputation restored")
+	check(city.war.org.player_rank==rank_before and city.war.respect==134,"Career and reputation restored")
 	check(city.war.roster[victim.index].title==resident and fallen in city.war.fallen and city.life.pop.civilian_losses==1,"Casualties and replacements restored")
 	city.free()
 	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))

@@ -124,6 +124,7 @@ func run():
 	check(s.treasury[0]==balance-50000,"No reinforcement fee")
 	city.player.position = city.life.paths[next].sample_baked(20)
 	w.fronts.update_front(battle,city.hold_seconds)
+	check(w.respect==6,"One sale and one neutral capture")
 	check(city.gang(next)==0 and pop.quotas[next]>0,"Neutral claim unlocks growth")
 	for k in 10:
 		s.elapsed += 6
@@ -133,6 +134,18 @@ func run():
 	city.free()
 	await launch(false)
 	check(w.restored and city.gang(next)==0 and s.wallet.earned==120 and w.org.members(0).size()>8,"Expansion and personal earnings restored")
+	check(w.respect==6,"Reputation survives reload")
+	var target = city.CITY.blocks[home].adj.filter(func(i):return city.gang(i)==s.NEUTRAL)[0]
+	var force = w.org.members(0).filter(func(n):return w.fronts.standing(n) and n.role=="patrol")
+	var here = force[0]
+	var away = force[1]
+	var scores = [here.reputation,away.reputation]
+	city.player.position = door
+	here.body.position = city.life.paths[target].sample_baked(20)
+	away.body.position = door
+	var remote = {"block":target,"attack":0,"owner":s.NEUTRAL,"units":[here,away],"entered":true,"involved":true}
+	w.fronts.resolve(remote,true)
+	check(w.respect==6 and here.reputation==scores[0]+5 and away.reputation==scores[1],"Only present winners score even if the Boss fought earlier")
 	city.free()
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)

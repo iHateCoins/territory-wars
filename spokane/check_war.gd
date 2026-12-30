@@ -92,7 +92,7 @@ func run():
 	verify(f.remaining==1 and world.gang(14)==1,"One unassigned third-party enemy blocks capture")
 	third.body.position = Vector3(533,0,384)
 	ai.update_front(f,0.05)
-	verify(world.gang(14)==0 and ai.battles.is_empty() and war.respect==10,"Clear block wins after continuous hold")
+	verify(world.gang(14)==0 and ai.battles.is_empty() and war.respect==25,"Clear block wins after continuous hold")
 	await fresh()
 	ai.start(15,14,false)
 	f = ai.battles[14]

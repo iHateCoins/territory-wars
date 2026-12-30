@@ -1,5 +1,11 @@
 extends Node
 
+const GOOD_REP = 1
+const ENEMY_KILL_REP = 5
+const RIVAL_CAPTURE_REP = 25
+const NEUTRAL_CAPTURE_REP = 5
+const HARM_REP = -1
+const KILL_PENALTY = -5
 const RANK = ["Recruit","Soldier","Lieutenant","Captain","Boss"]
 const SPLINTERS = ["Railyard","North Bank","Cinder"]
 var war
@@ -34,6 +40,20 @@ func setup(controller):
 		fill(g,false)
 
 const RECKLESS_PERCENT = 4
+
+# A null actor denotes the player. Unattributed damage never calls this.
+func award(actor,points):
+	if actor==null:
+		war.respect += points
+	else:
+		actor.reputation += points
+	war.dirty = true
+
+func score_hit(actor,friendly,fatal):
+	if friendly:
+		award(actor,KILL_PENALTY if fatal else HARM_REP)
+	elif fatal:
+		award(actor,ENEMY_KILL_REP)
 
 func start_reputation(npc):
 	npc.reputation = 0
@@ -182,9 +202,7 @@ func death(npc,block):
 func won(i):
 	for npc in war.squad:
 		npc.wins += 1
-		npc.reputation += 10
 		bond(npc,"Fought beside you on #%d." % (i+1))
-	war.respect += 10
 
 func loyal():
 	var list = []

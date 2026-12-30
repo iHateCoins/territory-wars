@@ -86,7 +86,7 @@ func open():
 	refresh()
 
 func refresh():
-	summary.text = "%s   /   %s     •     %d respect     •     %d blocks" % [city.GANGS[org.team],org.rank_name(),org.war.respect,city.owners.count(org.team)]
+	summary.text = "%s   /   %s     •     %d reputation     •     %d blocks" % [city.GANGS[org.team],org.rank_name(),org.war.respect,city.owners.count(org.team)]
 	summary.add_theme_color_override("font_color",city.COLORS[org.team])
 	gang.clear()
 	for g in city.GANGS.size():
@@ -165,8 +165,12 @@ func show_member(index):
 		profile.text = "You   /   "+org.rank_name()+"\n\n"
 		if city.war.ground:
 			profile.text += finances(city.war.start.wallet)+"\nDeliveries, service and trust improve promotion odds.\n\n"
+		profile.text += "Reputation per action\nEnemy kill   +%d\nRival / neutral capture on site   +%d / +%d\nCivilian or ally hit / kill   %d / %d\n" % [org.ENEMY_KILL_REP,org.RIVAL_CAPTURE_REP,org.NEUTRAL_CAPTURE_REP,org.HARM_REP,org.KILL_PENALTY]
+		if city.war.ground:
+			profile.text += "Good delivered   +%d\n" % org.GOOD_REP
+		profile.text += "\n"
 		if org.team==0:
-			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nVictory   +10 reputation\nCivilian death   −15 reputation\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
+			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
 		else:
 			profile.text += "Home block #%d\n\nYour captain and lieutenant are chosen from your followers." % (org.home+1)
 		return
