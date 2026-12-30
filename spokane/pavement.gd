@@ -13,6 +13,7 @@ const PATCH := 4
 const IRON := 5
 const CRACK := 6
 const CURB := 7
+const INTERIOR := 9
 const YELLOW := Color("efbd59")
 const WHITE := Color("e2dfd0")
 var rng := RandomNumberGenerator.new()
@@ -116,6 +117,7 @@ func walks(w,graph):
 			lot_data.signals = []
 			w.decor.furniture.lots.append(lot_data)
 			fill(w,poly,DECK,Color("b7b1a7"))
+			kind(w,INTERIOR)
 			for inner in Geometry2D.offset_polygon(poly,-WALK,Geometry2D.JOIN_MITER):
 				fill(w,inner,DECK+0.008,Color("807e75"))
 		var distance = 0.0

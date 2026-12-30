@@ -4,6 +4,9 @@ render_mode cull_disabled;
 // UV.x is a surface tag from pavement.gd. World coordinates make the
 // aggregate continuous across independently imported road segments.
 uniform sampler2D aggregate : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D greens : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 map_size = vec2(0.0);
+uniform vec3 grass_tint : source_color;
 varying vec2 ground;
 
 void vertex() {
@@ -52,8 +55,17 @@ void fragment() {
 		rough -= tracks*0.10;
 		strength = 0.018;
 		relief = grit;
-	} else if (surface == 2 || surface == 7) {
+	} else if (surface == 2 || surface == 7 || surface == 9) {
 		base *= clamp(0.74+cloud*0.32+grit*0.7+chips*0.13,0.58,1.38);
+		if (surface == 9 && map_size.x>0.0) {
+			vec2 warp = vec2(cloud-0.5,mottling(ground*0.64)-0.5)*0.78;
+			float mask = texture(greens,(ground+warp)/map_size).r;
+			float grass = smoothstep(0.04,0.68,mask*(0.38+0.98*cloud+0.67*grit+chips*0.49));
+			vec3 soil = vec3(0.122,0.088,0.054)*(0.57+0.61*chips+0.54*grit);
+			if (OUTPUT_IS_SRGB) { soil = sqrt(max(vec3(0.0),soil)); }
+			base = mix(base,soil,smoothstep(0.01,0.22,mask*(0.54+chips+grit)));
+			base = mix(base,grass_tint*(0.46+cloud*0.58+grit*0.52+chips*0.34),grass);
+		}
 		rough = 0.83;
 		strength = 0.009;
 		relief = grit;

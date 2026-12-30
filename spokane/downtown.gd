@@ -14,6 +14,7 @@ var camera := Camera3D.new()
 var model = preload("human.gd").new()
 var facade = preload("facades.gd").new()
 var decor = preload("streetscape.gd").new()
+var vegetation = preload("vegetation.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
 # Custom shaders read vertex colors directly. Match StandardMaterial3D's
@@ -128,6 +129,7 @@ func _ready():
 	decor.lighting(self)
 	decor.roads(self)
 	buildings()
+	vegetation.build(self)
 	add_child(player)
 	player.position = START
 	player.collision_mask = 7
@@ -324,6 +326,7 @@ func _physics_process(delta):
 	camera.position = pos+Vector3(0,zoom,zoom*0.34)
 	camera.look_at(pos)
 	occlusion.update(pos,camera.position,delta)
+	vegetation.focus(pos,camera.position)
 	war.projects.visibility()
 	district = war.fronts.territory(pos)
 	radar.update_map()

@@ -3,6 +3,7 @@ extends RefCounted
 # Immutable import + scenario metadata. The live campaign owns the changes.
 const SPOKANE = {
 	"id":"downtown-spokane", "version":1, "seed":2147, "name":"Downtown Spokane",
+	"vegetation":{"density":1.0,"conifers":0.56,"dryness":0.43},
 	"size":Vector2(1126,667), "data":preload("city.gd").DATA,
 	"spawn":Vector3(351,0,380), "anchors":[Vector2(349,351),Vector2(693,348),Vector2(964,346)]
 }
