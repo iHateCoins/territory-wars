@@ -18,3 +18,17 @@ Digital Cowboy and NeoNovaNet in the shared 1024 × 768 SVG. Each row is a
 DejaVu Sans Bold and Barlow Condensed Bold Italic. No runtime fonts are needed.
 
 After import run `godot --headless -s tests/g9_advertising.gd --quit-after 60`.
+
+## G9.2 public notices
+
+`notice_share` is the probability that a selected screen shows a Novapic
+notice. Spokane uses 0.32, other maps default to 0.30. Set it to 0 for
+the G9.1 commercial layout or 1 for notices only. Selection is stable for
+each footprint and uses the billboard's private generator. The artwork
+stays fixed during play. No new mounting locations or collision bodies
+are added.
+
+Codes 18–22 select rows of `notices.svg`, in order of notice number.
+The symbols are a checkmark, eye, recruit, disconnected globe and lock.
+The label type is DejaVu Sans Bold and the headlines are Barlow Condensed
+Bold, both outlined. The small print is intended for close views.

@@ -6,6 +6,7 @@ const SPOKANE = {
 	"degradation":0.72,
 	"remnants":0.65,
 	"advertising":0.52,
+	"notice_share":0.32,
 	"vegetation":{"density":1.0,"conifers":0.56,"dryness":0.43},
 	"size":Vector2(1126,667), "data":preload("city.gd").DATA,
 	"spawn":Vector3(351,0,380), "anchors":[Vector2(349,351),Vector2(693,348),Vector2(964,346)]

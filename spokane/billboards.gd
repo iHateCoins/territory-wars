@@ -1,11 +1,13 @@
 extends RefCounted
 
-# Three rows in brands.svg. UV.x remains the building's occlusion index.
+# Three commercial rows followed by five public notices. UV.x remains the building's occlusion index.
 const FIRST = 15
 const Y = Vector3.UP
 const STEEL = Color("252a34")
 var sites := []
-var counts := [0,0,0]
+const COMMERCIAL = 3
+const NOTICES = 5
+var counts := [0,0,0,0,0,0,0,0]
 
 # Test the entire rectangle, including re-entrant edges of concave roofs.
 func fits(poly,center,right,inward,half,depth,units):
@@ -56,6 +58,9 @@ func place(w,id,poly,info,units):
 			break
 	if best.is_empty(): return
 	best.brand = [0,0,1,2][rng.randi_range(0,3)]
+	# Reuse existing screens. Local rolls preserve G9.1 geometry and brand choices.
+	if rng.randf()<clampf(w.profile.get("notice_share",0.30),0,1):
+		best.brand = COMMERCIAL+rng.randi_range(0,NOTICES-1)
 	counts[best.brand] += 1
 	sites.append(best)
 	var base = w.v(best.p,info.floors*3.1)

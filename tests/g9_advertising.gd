@@ -20,6 +20,9 @@ func check():
 	var occ = city.occlusion
 	var atlas = occ.solid.get_shader_parameter("brands")
 	assert(atlas==occ.ghost.get_shader_parameter("brands") and atlas.get_width()==1024)
+	var notices = occ.solid.get_shader_parameter("notices")
+	assert(notices==occ.ghost.get_shader_parameter("notices"))
+	assert(notices.get_width()==1024 and notices.get_height()==Ads.NOTICES*256)
 	ads = city.facade.ads
 	assert(ads.counts.min()>0)
 	var signs = {}
@@ -37,9 +40,9 @@ func check():
 					assert(signs[int(uv.x)]==int(uv.y)-Ads.FIRST)
 					vertices += 1
 	assert(vertices==6*signs.size())
-	var first = ads.sites[0]
+	var first = ads.sites.filter(func(s): return s.brand>=Ads.COMMERCIAL)[0]
 	var point = city.v(first.p)
 	occ.update(point,point+Vector3(0,44,15),1.0)
 	assert(occ.pixels.get_pixel(first.id,0).r==1.0)
-	print("G9.1 PASS ",ads.counts," ",RenderingServer.get_current_rendering_method())
+	print("G9.2 PASS ",ads.counts," ",RenderingServer.get_current_rendering_method())
 	quit()
