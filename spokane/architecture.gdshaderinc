@@ -2,6 +2,7 @@
 uniform sampler2D fade_map : filter_nearest, repeat_disable;
 uniform sampler2D envelope : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D windows : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D brands : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 world_pos;
 varying float wall_run;
 
@@ -95,8 +96,14 @@ void fragment() {
 		float grille = max(hub,max(spokes,0.59*rings));
 		paint *= mix(0.08+0.77*grille,1.0,rim);
 		rough = 0.52;
+	} else if (surface>=15 && surface<=17) {
+		vec2 atlas = vec2(UV2.x,(float(surface-15)+0.045+UV2.y*0.91)/3.0);
+		vec3 art = texture(brands,atlas).rgb;
+		paint = art*0.28;
+		EMISSION = art*(OUTPUT_IS_SRGB ? 0.78 : 1.16);
+		shine = 0.05;
 	}
-	if (degradation>0.0 && surface!=10) {
+	if (degradation>0.0 && surface!=10 && surface<15) {
 		vec2 q = world_pos.xz+weather_offset;
 		float upkeep = hash21(vec2(round(UV.x),weather_offset.y));
 		float age = clamp(exposure_at(world_pos.xz)*(0.61+0.64*upkeep),0.0,1.0);

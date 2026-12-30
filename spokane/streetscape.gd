@@ -101,7 +101,7 @@ func roads(w):
 func rooftop(w,poly,h,id):
 	var interiors = Geometry2D.offset_polygon(poly,-3.3)
 	if interiors.is_empty():
-		return
+		return []
 	var shape = interiors[0]
 	var bounds = Rect2(shape[0],Vector2.ZERO)
 	for point in shape:
@@ -147,6 +147,7 @@ func rooftop(w,poly,h,id):
 		else:
 			duct(w,base)
 		equipment += 1
+	return installed
 
 func duct(w,base):
 	var steel = Color("77868a")

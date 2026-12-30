@@ -75,6 +75,7 @@ func finish_batch(solid=false,architecture=true):
 			buildings_mat.shader = preload("district.gdshader")
 			buildings_mat.set_shader_parameter("envelope",preload("envelope.webp"))
 			buildings_mat.set_shader_parameter("windows",preload("windows.webp"))
+			buildings_mat.set_shader_parameter("brands",preload("brands.svg"))
 		mesh_node.material_override = buildings_mat
 		# Camera occlusion removes triangles from the visible pass. Keep
 		# shadows stable with the same geometry and no fade shader.

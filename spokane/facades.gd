@@ -15,6 +15,7 @@ const Y = Vector3.UP
 const DARK = Color("293239")
 const TRIMS = [Color("c6ad8c"),Color("a39c8c"),Color("52616c"),Color("96785c")]
 const ACCENTS = [Color("f5a757"),Color("80cec0"),Color("69dded"),Color("ff7856")]
+var ads = preload("billboards.gd").new()
 var openings := 0
 var entries := 0
 var skylights := 0
@@ -164,7 +165,7 @@ func elevation(w,id,a,b,outward,info,j):
 func details(w,id,poly,info):
 	tag(w,id,TRIM)
 	w.batch.set_uv2(Vector2.ZERO)
-	w.decor.rooftop(w,poly,info.floors*3.1,id)
+	var units = w.decor.rooftop(w,poly,info.floors*3.1,id)
 	for j in poly.size():
 		var a = w.v(poly[j])
 		var b = w.v(poly[j-1])
@@ -173,6 +174,7 @@ func details(w,id,poly,info):
 		if Geometry2D.is_point_in_polygon(Vector2(probe.x,probe.z),poly):
 			outward = -outward
 		elevation(w,id,a,b,outward,info,j)
+	ads.place(w,id,poly,info,units)
 
 func roof_module(w,id,base,solar):
 	tag(w,id,METAL)

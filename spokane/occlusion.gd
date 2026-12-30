@@ -27,7 +27,7 @@ func setup(material):
 	pixels.fill(Color.BLACK)
 	mask = ImageTexture.create_from_image(pixels)
 	ghost.shader = preload("faded.gdshader")
-	for param in ["windows","envelope"]:
+	for param in ["windows","envelope","brands"]:
 		ghost.set_shader_parameter(param,solid.get_shader_parameter(param))
 	for mat in [solid,ghost]:
 		mat.set_shader_parameter("fade_map",mask)
