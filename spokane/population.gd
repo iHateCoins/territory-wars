@@ -80,7 +80,7 @@ func civilian_hit(n,amount,impulse,personal=true,shooter=null):
 	n.hp -= amount
 	if n.hp>0:
 		return
-	war.city.impact.ragdoll(n.body.position,n.coat,impulse,6)
+	war.city.impact.ragdoll(n.body.position,n.body,impulse,6)
 	civilian_losses += 1
 	if personal:
 		war.respect -= CIVILIAN_PENALTY

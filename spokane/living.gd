@@ -11,6 +11,10 @@ var paths := []
 var crowd_frame := 0
 var pop = preload("population.gd").new()
 var riding = null
+var boarding = null
+var board_time = 0.0
+var board_from = Vector3.ZERO
+var exit_time = 0.0
 var speed := 0.0
 var message := ""
 var remaining := 0.0
@@ -58,28 +62,24 @@ func box(st,center,size,color):
 		for idx in [0,1,2,0,2,3]:
 			st.add_vertex(corners[face[idx]])
 
-func appearance_mesh(car,paint,member=false):
-	var key = str(car,paint,member)
+const Human = preload("human.gd")
+
+func car_mesh(paint):
+	var key = paint.to_html()
 	if not models.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var dark = Color("17212d")
-		if car:
-			box(st,Vector3(0,0.65,0),Vector3(1.88,0.81,4.35),paint)
-			box(st,Vector3(0,1.16,0.12),Vector3(1.65,0.47,2.55),Color("243849"))
-			box(st,Vector3(0,1.43,0.2),Vector3(1.48,0.12,1.52),paint.lightened(0.15))
-			for side in [-1,1]:
-				for end in [-1,1]:
-					box(st,Vector3(side*0.92,0.37,end*1.38),Vector3(0.23,0.65,0.73),dark)
-					box(st,Vector3(side*0.61,0.89,end*2.1),Vector3(0.51,0.37,0.22),Color("fff5bc") if end<0 else Color("fa3836"))
-		else:
-			box(st,Vector3(0,0.55,0),Vector3(0.54,1,0.45),dark)
-			box(st,Vector3(0,1.29,0),Vector3(1.09,0.87,0.68),paint)
-			box(st,Vector3(0,1.96,0),Vector3(0.53,0.61,0.55),Color("b17b59"))
-			box(st,Vector3(0,2.21,0),Vector3(0.61,0.24,0.87 if member else 0.57),paint if member else Color("392d2a"))
+		box(st,Vector3(0,0.65,0),Vector3(1.88,0.81,4.35),paint)
+		box(st,Vector3(0,1.16,0.12),Vector3(1.65,0.47,2.55),Color("243849"))
+		box(st,Vector3(0,1.43,0.2),Vector3(1.48,0.12,1.52),paint.lightened(0.15))
+		for side in [-1,1]:
+			for end in [-1,1]:
+				box(st,Vector3(side*0.92,0.37,end*1.38),Vector3(0.23,0.65,0.73),dark)
+				box(st,Vector3(side*0.61,0.89,end*2.1),Vector3(0.51,0.37,0.22),Color("fff5bc") if end<0 else Color("fa3836"))
 		var mesh = st.commit()
 		var mat := StandardMaterial3D.new()
-		mat.roughness = 0.37 if car else 0.81
+		mat.roughness = 0.37
 		mat.vertex_color_is_srgb = true
 		mat.vertex_color_use_as_albedo = true
 		mesh.surface_set_material(0,mat)
@@ -87,8 +87,12 @@ func appearance_mesh(car,paint,member=false):
 	return models[key]
 
 func appearance(car,paint,member=false):
+	if not car:
+		var person = Human.new()
+		person.dress(models,paint,member,walkers.size())
+		return person
 	var view := MeshInstance3D.new()
-	view.mesh = appearance_mesh(car,paint,member)
+	view.mesh = car_mesh(paint)
 	return view
 
 func make_car(path,offset,index,parked):
@@ -152,7 +156,45 @@ func say(line):
 	message = line
 	remaining = 4.0
 
+# The vehicle takes control immediately. Only the visual moves to the seat.
+func begin_boarding(vehicle):
+	finish_boarding()
+	board_from = vehicle.body.to_local(world.player.position)
+	boarding = Human.new()
+	boarding.mesh = world.model.mesh
+	boarding.armed = true
+	vehicle.body.add_child(boarding)
+	board_time = 0.38
+
+func finish_boarding():
+	if is_instance_valid(boarding):
+		boarding.queue_free()
+	boarding = null
+	board_time = 0.0
+
+func animate_driver(dt):
+	if boarding!=null:
+		board_time -= dt
+		if riding==null or board_time<=0:
+			finish_boarding()
+			return
+		var t = 1.0-board_time/0.38
+		var side = -1 if board_from.x<0 else 1
+		var door = Vector3(side*1.08,0,-0.28)
+		var approach = board_from.lerp(door,smoothstep(0,0.62,t))
+		var bend = smoothstep(0.49,1.0,t)
+		boarding.position = approach.lerp(Vector3(side*0.41,-0.32,-0.28),bend)
+		var dir = boarding.position.direction_to(Vector3(0,0,-0.28))
+		boarding.rotation.y = atan2(-dir.x,-dir.z)
+		boarding.pose(dt,Vector3.FORWARD*4.0*(1.0-bend),bend)
+	if exit_time>0:
+		exit_time = maxf(0,exit_time-dt)
+		if world.player.visible and world.model.kick<=0:
+			world.model.pose(0.0,Vector3.ZERO,exit_time/0.3)
+
 func reset():
+	finish_boarding()
+	exit_time = 0.0
 	if riding!=null:
 		riding.body.transform = riding.home
 		riding.motion = Vector3.ZERO
@@ -178,6 +220,8 @@ func exit_car():
 		query.shape = world.player.get_child(0).shape
 		query.transform = Transform3D(Basis.IDENTITY,point+Vector3.UP*1.05)
 		if get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
+			finish_boarding()
+			exit_time = 0.3
 			world.player.position = point
 			world.player.collision_layer = 8
 			world.player.collision_mask = 7
@@ -340,6 +384,7 @@ func tick(delta,x,z):
 		if vehicle!=null:
 			prompt = "[E] Enter car     "
 			if request==KEY_E:
+				begin_boarding(vehicle)
 				riding = vehicle
 				world.player.hide()
 				world.player.collision_mask = 0

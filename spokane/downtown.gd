@@ -11,8 +11,7 @@ const COLORS = [Color("51dcb8"), Color("ff895b"), Color("b3a2ff"),Color("ffd45a"
 var GANGS = ["Foundry", "Signal", "Violet Club", "", "", "", ""]
 var player := CharacterBody3D.new()
 var camera := Camera3D.new()
-var model := Node3D.new()
-var legs := []
+var model = preload("human.gd").new()
 var facade = preload("facades.gd").new()
 var decor = preload("streetscape.gd").new()
 var occlusion = preload("occlusion.gd").new()
@@ -28,7 +27,6 @@ var manpower = preload("manpower.gd").new()
 var chart := Control.new()
 var blocks := []
 var zoom := 44.0
-var stride := 0.0
 var district := -1
 var aim := Vector3.FORWARD
 var click_position = null
@@ -120,19 +118,6 @@ func buildings():
 	finish_batch()
 	occlusion.setup(buildings_mat)
 
-func part(pos,size,color):
-	var part_node := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.81
-	box.material = mat
-	part_node.mesh = box
-	model.add_child(part_node)
-	part_node.position = pos
-	return part_node
-
 func _ready():
 	geo = Geography.new(profile)
 	CITY = profile.data
@@ -156,18 +141,8 @@ func _ready():
 	collision.position.y = 1.05
 	player.add_child(collision)
 	player.add_child(model)
-	part(Vector3(0,1.25,0),Vector3(0.94,0.88,0.55),COLORS[0])
-	part(Vector3(0,1.94,0),Vector3(0.54,0.55,0.55),Color("af7152"))
-	part(Vector3(0,2.24,-0.09),Vector3(0.64,0.16,0.79),Color("ffda60"))
-	for sign_value in [-1,1]:
-		legs.append(part(Vector3(sign_value*0.23,0.5,0),Vector3(0.36,0.79,0.44),Color("192334")))
-	for side in [-1,1]:
-		part(Vector3(side*0.46,1.29,-0.27),Vector3(0.23,0.35,0.59),Color("254542"))
-		part(Vector3(side*0.4,1.3,-0.61),Vector3(0.2,0.26,0.22),Color("af7152"))
-	part(Vector3(0,1.57,0.24),Vector3(0.76,0.18,0.15),Color("233343"))
-	part(Vector3(0,2.33,-0.04),Vector3(0.13,0.03,0.48),Color("fff0a6"))
-	# A short barrel makes the facing direction readable from overhead.
-	part(Vector3(0.24,1.36,-0.65),Vector3(0.19,0.22,0.94),Color("222b35"))
+	model.dress(life.models,COLORS[0],true,0,true)
+	model.pose(0.0,Vector3.ZERO)
 	add_child(life)
 	life.populate(self)
 	add_child(camera)
@@ -340,10 +315,6 @@ func _physics_process(delta):
 		player.velocity = direction*pace
 		player.move_and_slide()
 		player.position = geo.clamp_point(player.position)
-		if direction:
-			stride += delta*player.velocity.length()*2.4
-		for j in 2:
-			legs[j].rotation.x = sin(stride)*0.6*(1 if j else -1) if direction else 0
 	if not chart.visible:
 		prompt.text = life.tick(delta,x,z)
 	counter.visible = life.debug
@@ -366,6 +337,13 @@ func _physics_process(delta):
 		else:
 			release_trigger()
 		war.tick(delta,trigger or click_position!=null)
+		if player.visible:
+			model.advance(delta,player.position,0.0)
+		else:
+			model.last = Vector3.INF
+		life.animate_driver(delta)
+		for n in life.walkers:
+			n.body.advance(delta,n.body.position,n.body.position.distance_squared_to(player.position))
 		if ranks.visible:
 			ranks.queue_redraw()
 		click_position = null

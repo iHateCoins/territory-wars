@@ -141,7 +141,7 @@ func fill(g,announce=true,allocation=-1,roster=null):
 			slots -= 1
 
 func recolor(npc):
-	npc.body.mesh = war.life.appearance_mesh(false,city.COLORS[npc.team],true)
+	npc.body.dress(war.life.models,city.COLORS[npc.team],true,npc.slot)
 
 func bond(npc,reason):
 	if npc.trust<3:
@@ -270,7 +270,7 @@ func found(label,i):
 	return true
 
 func apply_colors():
-	city.model.get_child(0).mesh.material.albedo_color = city.COLORS[team]
+	city.model.dress(war.life.models,city.COLORS[team],true,0,true)
 	for npc in war.roster:
 		recolor(npc)
 

@@ -62,7 +62,7 @@ func _exit_tree():
 func sync_shape(view,hit):
 	hit.collision_layer = 4 if view.is_visible_in_tree() else 0
 
-func piece(root,p,dims,tint,mass):
+func piece(root,p,dims,mass):
 	var rb = RigidBody3D.new()
 	rb.position = p
 	rb.mass = mass
@@ -70,7 +70,6 @@ func piece(root,p,dims,tint,mass):
 	rb.collision_mask = 17
 	rb.continuous_cd = true
 	rb.set_meta("rest",p)
-	rb.set_meta("coat",tint==Color.WHITE)
 	rb.angular_damp = 1.8
 	rb.physics_material_override = PhysicsMaterial.new()
 	rb.physics_material_override.friction = 0.82
@@ -78,38 +77,36 @@ func piece(root,p,dims,tint,mass):
 	shape.shape = BoxShape3D.new()
 	shape.shape.size = dims
 	rb.add_child(shape)
-	var view = MeshInstance3D.new()
-	view.mesh = BoxMesh.new()
-	view.mesh.size = dims
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.81
-	view.mesh.material = mat
-	rb.add_child(view)
 	root.add_child(rb)
 	return rb
 
 func build_rig():
 	var root = Node3D.new()
-	var tint = Color.WHITE
-	var torso = piece(root,Vector3(0,1.26,0),Vector3(0.72,0.8,0.45),tint,9)
-	var parts = [[Vector3(0,1.94,0),Vector3(0.48,0.51,0.46),Color("bb8362"),Vector3(0,1.67,0)]]
+	var torso = piece(root,Vector3(0,1.26,0),Vector3(0.72,0.8,0.45),9)
+	var parts = [[Vector3(0,1.94,0),Vector3(0.48,0.51,0.46),Vector3(0,1.67,0)]]
 	for side in [-1,1]:
-		parts.append([Vector3(side*0.5,1.22,0),Vector3(0.23,0.78,0.26),tint,Vector3(side*0.4,1.52,0)])
-		parts.append([Vector3(side*0.2,0.51,0),Vector3(0.31,0.77,0.34),Color("203144"),Vector3(side*0.2,0.89,0)])
+		parts.append([Vector3(side*0.5,1.22,0),Vector3(0.23,0.78,0.26),Vector3(side*0.4,1.52,0)])
+		parts.append([Vector3(side*0.2,0.51,0),Vector3(0.31,0.77,0.34),Vector3(side*0.2,0.89,0)])
 	for part in parts:
-		var limb = piece(root,part[0],part[1],part[2],2)
+		var limb = piece(root,part[0],part[1],2)
 		var pin = PinJoint3D.new()
 		root.add_child(pin)
-		pin.position = part[3]
+		pin.position = part[2]
 		pin.node_a = pin.get_path_to(torso)
 		pin.node_b = pin.get_path_to(limb)
+	var actor = preload("human.gd").new()
+	actor.name = "Fallen"
+	root.add_child(actor)
+	actor.bind_rig()
 	return root
 
-func ragdoll(pos,tint,velocity,seconds):
+func ragdoll(pos,actor,velocity,seconds):
 	var root = build_rig() if spare.is_empty() else spare.pop_back()
 	root.position = pos
 	root.rotation.y = atan2(-velocity.x,-velocity.z)
+	var model = root.get_node("Fallen")
+	model.mesh = actor.mesh
+	var parts = []
 	var torso = root.get_child(0)
 	for rb in root.get_children():
 		if rb is RigidBody3D:
@@ -119,10 +116,10 @@ func ragdoll(pos,tint,velocity,seconds):
 			rb.sleeping = false
 			rb.linear_velocity = velocity
 			rb.angular_velocity = Vector3.UP.cross(velocity.normalized())*4 if rb==torso else Vector3(2,p.x*3,p.x*7)
-			if rb.get_meta("coat"):
-				rb.get_child(1).mesh.material.albedo_color = tint
+			parts.append(rb)
 	add_child(root)
-	dolls.append({"root":root,"time":seconds})
+	model.fall(parts)
+	dolls.append({"root":root,"time":seconds,"model":model,"parts":parts})
 	return torso
 
 func pause_motion(value):
@@ -204,6 +201,7 @@ func update(delta):
 			npc.grace = 1.5
 
 	for doll in dolls.duplicate():
+		doll.model.fall(doll.parts)
 		doll.time -= delta
 		if doll.time<=0:
 			recycle(doll.root)
@@ -230,7 +228,7 @@ func strike(npc,velocity,player_driving=false):
 		player.collision_mask = 0
 		city.release_trigger()
 		city.war.hp = maxf(0,city.war.hp-speed*2.6)
-		player_torso = ragdoll(player.position,city.COLORS[city.war.org.team],impulse,stunned)
+		player_torso = ragdoll(player.position,city.model,impulse,stunned)
 		return
 	if not npc.body.visible or npc.grace>0 or npc.down>0:
 		return
@@ -244,8 +242,7 @@ func strike(npc,velocity,player_driving=false):
 			return
 	npc.down = 2.2
 	npc.body.hide()
-	var tint = city.COLORS[npc.team] if npc.member else npc.coat
-	npc.torso = ragdoll(npc.body.position,tint,impulse,npc.down)
+	npc.torso = ragdoll(npc.body.position,npc.body,impulse,npc.down)
 
 func sweep(car,velocity,dt):
 	if velocity.length_squared()<0.01:

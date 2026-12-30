@@ -24,7 +24,7 @@ func check():
 	assert(env.ssao_enabled == forward and env.glow_enabled == forward)
 	var sun = city.get_node("AfternoonSun")
 	assert(sun.shadow_enabled and sun.directional_shadow_max_distance > 100)
-	assert(city.model.get_child(0).mesh.material.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
+	assert(city.model.mesh.surface_get_material(0).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
 	var casters := 0
 	for node in city.get_children():
 		if node is MeshInstance3D and node.material_override == city.buildings_mat:
@@ -34,8 +34,8 @@ func check():
 			assert(caster.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 			casters += 1
 	assert(casters == 2)
-	for car in [true,false]:
-		var mesh = city.life.appearance_mesh(car,Color.WHITE)
+	for paint in [Color.WHITE,Color.BLACK]:
+		var mesh = city.life.car_mesh(paint)
 		assert(mesh.surface_get_material(0).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
 		var arrays = mesh.surface_get_arrays(0)
 		var vertices = arrays[Mesh.ARRAY_VERTEX]

@@ -423,6 +423,10 @@ func clear_line(a,b,driver=false):
 func launch(origin,direction,power,color,team,personal=false,shooter=null):
 	if direction.length_squared()<0.00001:
 		return
+	if personal:
+		city.model.fire(direction)
+	elif shooter!=null:
+		shooter.body.fire(direction)
 	flashes.append([origin+direction.normalized()*0.95,color,0.065])
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
 		"damage":power,"color":color,"team":team,"personal":personal,"shooter":shooter})
@@ -439,7 +443,7 @@ func damage(victim,power,impulse):
 	if victim.hp<=0:
 		victim.role = "dead"
 		victim.body.hide()
-		city.impact.ragdoll(victim.body.position,city.COLORS[victim.team],impulse,8.0)
+		city.impact.ragdoll(victim.body.position,victim.body,impulse,8.0)
 		squad.erase(victim)
 		rivals.erase(victim)
 		fallen.append(victim.title)
@@ -557,7 +561,7 @@ func tick(delta,firing):
 		if ground:
 			start.ledger.drop(start.wallet)
 		if city.impact.stunned<=0:
-			city.impact.ragdoll(city.player.position,city.COLORS[org.team],Vector3(2,2,1),6)
+			city.impact.ragdoll(city.player.position,city.model,Vector3(2,2,1),6)
 		for team in fronts.incidents.keys():
 			fronts.end_incident(team)
 		reset_player()
