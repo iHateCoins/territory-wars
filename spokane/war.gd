@@ -495,7 +495,7 @@ func hit_seat(count):
 
 func hit_vehicle(body,shot):
 	life.vehicle_hit(body)
-	if life.riding==null or life.riding.body!=body or shot.team==org.team or hp<=0:
+	if life.riding==null or life.riding.body!=body or hp<=0:
 		return
 	var passengers = squad.filter(func(n):return n.role=="crew" and n.hp>0 and n.down<=0)
 	var seat = hit_seat(1+passengers.size())
@@ -525,12 +525,12 @@ func advance_shots(delta):
 		for idx in range(-1,targets.size()):
 			var person = null if idx<0 else targets[idx]
 			if person==null:
-				if shot.team==org.team or not fronts.on_foot():
+				if shot.personal or not fronts.on_foot():
 					continue
 			elif not person.member:
 				if not person.body.visible:
 					continue
-			elif person.team==shot.team or not fronts.standing(person):
+			elif is_same(person,shot.shooter) or not fronts.standing(person):
 				continue
 			var offset = (city.player.position if person==null else person.body.position)-start
 			var along = offset.dot(shot.dir)

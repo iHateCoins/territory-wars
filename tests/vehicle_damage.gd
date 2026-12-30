@@ -144,11 +144,11 @@ func run():
 	war = city.war
 	war.follow(0.016)
 	verify(war.squad.size()==3,"Three passengers restored")
-	var round_data = {"team":war.org.team,"damage":100,"dir":Vector3.RIGHT}
+	var round_data = {"team":war.org.team,"damage":1,"dir":Vector3.RIGHT}
 	var state_before = war.penetration_rng.state
 	war.hit_vehicle(city.life.riding.body,round_data)
-	verify(state_before==war.penetration_rng.state,"Friendly rounds skip penetration")
-	round_data.team = 1
+	verify(state_before!=war.penetration_rng.state,"Friendly rounds roll for penetration")
+	round_data.damage = 100
 	war.penetration_rng.seed = 42
 	for i in 100:
 		var before_roll = war.penetration_rng.state
@@ -156,7 +156,7 @@ func run():
 			war.penetration_rng.state = before_roll
 			break
 	war.hit_vehicle(city.life.riding.body,round_data)
-	verify(war.squad.size()==2 and war.hp>0,"Fatal passenger hit frees one seat")
+	verify(war.squad.size()==2 and war.hp>0,"Fatal friendly passenger hit frees one seat")
 	city.free()
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)

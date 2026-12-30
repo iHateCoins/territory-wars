@@ -331,6 +331,8 @@ are upper left, rank and territory upper right. F3 shows diagnostics.
 
 Player, crew and rival rounds travel at 46 m/s initially. They slow
 down in flight and expire after 1.55 s. Aim ahead of moving targets.
+Friendly fire is live. Rounds can injure or kill your own crew, and
+allied gunfire can hit you. NPCs still aim at enemies.
 Vehicles and buildings provide cover. Pedestrians intercept player, crew
 and rival shots alike. Even a fatal hit stops the round.
 Each civilian killed by your shots or your car costs 15 reputation.
@@ -364,7 +366,7 @@ First steps
 At block 17 press F to meet Moe Vale, then F again for a follow-up.
 Every bullet that hits a car has an independent 13% chance to disable
 its engine. Rival defenders can fire at drivers inside their territory.
-Enemy hits on your car also roll for occupant damage, even with a disabled
+All bullet hits on your car also roll for occupant damage, even with a disabled
 engine. With 1, 2, 3 or 4 people aboard the chance of missing everyone
 is 70%, 64%, 44% or 35%. On a hit, one person takes full bullet damage.
 The driver and each passenger have equal chances of being selected.

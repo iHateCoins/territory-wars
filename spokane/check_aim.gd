@@ -102,17 +102,32 @@ func run():
 	war.advance_shots(0.3)
 	verify(civ.hp==10 and near.hp==40 and war.shots.is_empty(),"Pedestrian stops player round before rival")
 	civ.hp = 30
-	war.launch(pos,Vector3.LEFT,12,Color.WHITE,war.org.team)
+	var ally = war.roster[32]
+	ally.body.position = pos+Vector3.LEFT*2
+	war.fronts.reindex()
+	war.launch(ally.body.position,Vector3.LEFT,12,Color.WHITE,ally.team,false,ally)
 	war.advance_shots(0.3)
 	verify(civ.hp==18 and near.hp==40 and war.shots.is_empty(),"Pedestrian stops allied round before rival")
-	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	ally.body.position = pos+Vector3.BACK*4
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team,false,near)
 	war.advance_shots(0.3)
 	verify(civ.hp==6 and war.hp==health and war.shots.is_empty(),"Pedestrian stops enemy round before player")
-	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team,false,near)
 	war.advance_shots(0.3)
 	verify(not civ.body.visible and civ in pop.pending and pop.civilian_losses==losses+1 and war.hp==health and war.respect==reputation,"Fatal NPC hit stops round and preserves player reputation")
-	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team)
+	war.launch(near.body.position,Vector3.RIGHT,12,Color.WHITE,near.team,false,near)
 	war.advance_shots(0.3)
 	verify(war.hp==health-12,"Next shot clears the now empty lane")
+	ally.body.position = pos+Vector3.LEFT*4
+	war.fronts.reindex()
+	war.shoot()
+	war.advance_shots(0.3)
+	verify(ally.team==war.org.team and ally.hp==40 and near.hp==40 and war.hp==health-12,"Ally intercepts player round without self damage")
+	war.launch(ally.body.position,Vector3.RIGHT,12,Color.WHITE,ally.team,false,ally)
+	war.advance_shots(0.3)
+	verify(war.hp==health-24 and ally.hp==40,"Allied shooter can hit player but not self")
+	war.launch(far.body.position,Vector3.RIGHT,12,Color.WHITE,far.team,false,far)
+	war.advance_shots(0.3)
+	verify(near.team==far.team and near.hp==28 and far.hp==40 and ally.hp==40,"Same-gang NPC blocks friendly shot")
 	quit(1 if failed else 0)
 

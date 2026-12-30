@@ -54,7 +54,7 @@ func check():
 	var hit = hits[S.GLASS]
 	var start = hit.position+hit.normal*0.25-Vector3.UP*1.3
 	city.player.position = start
-	war.launch(start,-hit.normal,20,Color.GOLD,war.org.team)
+	war.launch(start,-hit.normal,20,Color.GOLD,war.org.team,true)
 	war.advance_shots(0.015)
 	assert(war.shots.is_empty() and fx.marks.size()==1)
 	var car = city.life.cars[0].body
