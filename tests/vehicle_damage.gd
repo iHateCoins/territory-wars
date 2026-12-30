@@ -10,6 +10,25 @@ func verify(ok,label):
 func _initialize():
 	run.call_deferred()
 
+func check_odds(war):
+	war.penetration_rng.seed = 732
+	verify(war.hit_seat(0)==-1,"Empty car")
+	for count in range(1,5):
+		var hits = [0,0,0,0]
+		var misses = 0
+		var trials = 100000
+		for i in trials:
+			var seat = war.hit_seat(count)
+			if seat==-1:
+				misses += 1
+			else:
+				hits[seat] += 1
+		var expected = [0.70,0.64,0.44,0.35][count-1]
+		print(count," occupants, misses ",misses," seats ",hits)
+		verify(absf(float(misses)/trials-expected)<0.006,"Miss rate")
+		for i in count:
+			verify(absf(float(hits[i])/trials-(1.0-expected)/count)<0.006,"Equal seat odds")
+
 func run():
 	var city = preload("res://spokane/downtown.tscn").instantiate()
 	var war = city.war
@@ -19,6 +38,11 @@ func run():
 	city.set_physics_process(false)
 	await physics_frame
 	var life = city.life
+	check_odds(war)
+	war.penetration_rng.seed = 912
+	var cabin = RandomNumberGenerator.new()
+	cabin.seed = 912
+	var health = 100
 	life.request = KEY_E
 	life.tick(0.016,0,0)
 	var car = life.riding
@@ -35,6 +59,9 @@ func run():
 	verify(life.damage_rng.state==initial,"Miss does not roll")
 	for i in 100:
 		var disable = expected.randf()<0.13
+		if cabin.randi_range(0,99)>=70:
+			cabin.randi_range(0,0)
+			health -= 10
 		war.launch(origin,-side,10,Color.WHITE,1)
 		war.advance_shots(0.03)
 		if life.damage_rng.state!=expected.state or car.disabled!=disable or not war.shots.is_empty():
@@ -42,7 +69,30 @@ func run():
 			break
 		if disable:
 			break
-	verify(car.disabled and war.hp==100,"Enemy projectile disables occupied car and protects driver")
+	verify(car.disabled and war.hp==health,"Independent engine and driver rolls")
+	war.hp = 100
+	war.org.player_rank = 4
+	for n in war.roster:
+		if war.squad.size()==3:
+			break
+		if war.can_enlist(n):
+			war.enlist(n)
+	war.follow(0.016)
+	verify(war.squad.size()==3,"Four occupants including driver")
+	var touched = {}
+	for i in 50:
+		var before = [war.hp]+war.squad.map(func(n):return n.hp)
+		war.launch(origin,-side,1,Color.WHITE,1)
+		war.advance_shots(0.03)
+		var after = [war.hp]+war.squad.map(func(n):return n.hp)
+		var loss = 0
+		for j in before.size():
+			if before[j]!=after[j]:
+				touched[j] = true
+				loss += before[j]-after[j]
+		if loss>1:
+			verify(false,"Only one victim per projectile")
+	verify(touched.size()==4,"Disabled car remains vulnerable in every seat")
 	var state = life.damage_rng.state
 	life.vehicle_hit(body)
 	verify(state==life.damage_rng.state,"Disabled car cannot reroll")
@@ -91,6 +141,22 @@ func run():
 	city.set_physics_process(false)
 	await physics_frame
 	verify(city.war.restored and city.life.riding!=null and city.life.riding.disabled,"Occupied disabled car survives reload")
+	war = city.war
+	war.follow(0.016)
+	verify(war.squad.size()==3,"Three passengers restored")
+	var round_data = {"team":war.org.team,"damage":100,"dir":Vector3.RIGHT}
+	var state_before = war.penetration_rng.state
+	war.hit_vehicle(city.life.riding.body,round_data)
+	verify(state_before==war.penetration_rng.state,"Friendly rounds skip penetration")
+	round_data.team = 1
+	war.penetration_rng.seed = 42
+	for i in 100:
+		var before_roll = war.penetration_rng.state
+		if war.hit_seat(4)>0:
+			war.penetration_rng.state = before_roll
+			break
+	war.hit_vehicle(city.life.riding.body,round_data)
+	verify(war.squad.size()==2 and war.hp>0,"Fatal passenger hit frees one seat")
 	city.free()
 	DirAccess.remove_absolute(PATH)
 	quit(1 if failed else 0)

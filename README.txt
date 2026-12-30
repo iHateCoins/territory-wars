@@ -364,6 +364,10 @@ First steps
 At block 17 press F to meet Moe Vale, then F again for a follow-up.
 Every bullet that hits a car has an independent 13% chance to disable
 its engine. Rival defenders can fire at drivers inside their territory.
+Enemy hits on your car also roll for occupant damage, even with a disabled
+engine. With 1, 2, 3 or 4 people aboard the chance of missing everyone
+is 70%, 64%, 44% or 35%. On a hit, one person takes full bullet damage.
+The driver and each passenger have equal chances of being selected.
 Disabled cars coast and can still steer and brake. Stop and press E to
 exit. Choose another working car. Disabled cars persist across saves.
 
@@ -386,7 +390,7 @@ collide with buildings and cars. Heights and materials are invented.
 Street campaign
 Cars and walls provide cover.
 G recruits the nearest eligible friendly patrol at your rank or below.
-Up to two can follow you. A later promotion does not dismiss a follower.
+Up to three can follow you. A later promotion does not dismiss a follower.
 Aim with the mouse and hold left click to shoot. Vehicles cannot capture.
 Use M as Boss to launch a push on an enemy border block.
 From #17, head east along 1st past #16 into #15 if it is still hostile.

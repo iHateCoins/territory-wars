@@ -15,6 +15,9 @@ var org = preload("organization.gd").new()
 var city
 var life
 var roster := []
+const OCCUPANT_MISS = [70,64,44,35]
+const CREW_LIMIT = 3
+var penetration_rng = RandomNumberGenerator.new()
 var squad := []
 var rivals := []
 var fallen := []
@@ -335,7 +338,7 @@ func available():
 	return friend
 
 func enlist(npc):
-	if squad.size()>=2 or not can_enlist(npc):
+	if squad.size()>=CREW_LIMIT or not can_enlist(npc):
 		return
 	npc.role = "crew"
 	squad.append(npc)
@@ -484,6 +487,27 @@ func damage(victim,power,impulse):
 			life.say(victim.title+" fell on block #%d" % (block+1))
 		dirty = true
 
+# Seat zero is the player. Roll once for the cabin, then once for a seat.
+func hit_seat(count):
+	if count==0 or penetration_rng.randi_range(0,99)<OCCUPANT_MISS[count-1]:
+		return -1
+	return penetration_rng.randi_range(0,count-1)
+
+func hit_vehicle(body,shot):
+	life.vehicle_hit(body)
+	if life.riding==null or life.riding.body!=body or shot.team==org.team or hp<=0:
+		return
+	var passengers = squad.filter(func(n):return n.role=="crew" and n.hp>0 and n.down<=0)
+	var seat = hit_seat(1+passengers.size())
+	if seat<0:
+		return
+	var victim = null if seat==0 else passengers[seat-1]
+	if victim!=null:
+		victim.body.position = body.position
+	fronts.alerted = 5
+	dirty = true
+	damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
+
 # Sweep each travelled segment. Moving targets can dodge after launch.
 func advance_shots(delta):
 	var lift = Vector3.UP*1.3
@@ -531,7 +555,7 @@ func advance_shots(delta):
 				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 		elif not wall.is_empty():
 			if wall.collider.has_meta("vehicle"):
-				life.vehicle_hit(wall.collider)
+				hit_vehicle(wall.collider,shot)
 			impacts.hit_world(wall,shot.dir,city.player.position)
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)
@@ -626,7 +650,7 @@ func status():
 	plate(Vector2(16,16),width,62,hot)
 	caption(Vector2(29,40),"%03d" % ceili(hp),hot,22)
 	caption(Vector2(79,39),"HP",muted,12)
-	caption(Vector2(16+width-91,39),"CREW   %d / 2" % squad.size(),Color.WHITE,13)
+	caption(Vector2(16+width-91,39),"CREW   %d / %d" % [squad.size(),CREW_LIMIT],Color.WHITE,13)
 	for i in 10:
 		var segment = (width-24)/10
 		var rect = Rect2(29+i*segment,52,segment-3,12)
@@ -661,7 +685,7 @@ func status():
 			var origin = Vector2(size.x*0.5-130,55 if size.x>=800 else 124)
 			draw_rect(Rect2(origin,Vector2(260,5)),Color("162334"))
 			draw_rect(Rect2(origin,Vector2(260*f.held/fronts.hold_time,5)),city.COLORS[f.attack])
-	elif life.riding==null and squad.size()<2:
+	elif life.riding==null and squad.size()<CREW_LIMIT:
 		var candidate = available()
 		if candidate!=null:
 			hint = "[G]   Recruit "+candidate.title
