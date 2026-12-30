@@ -362,6 +362,11 @@ Test all zoom levels, including while driving, and check shadow quality.
 
 First steps
 At block 17 press F to meet Moe Vale, then F again for a follow-up.
+Every bullet that hits a car has an independent 13% chance to disable
+its engine. Rival defenders can fire at drivers inside their territory.
+Disabled cars coast and can still steer and brake. Stop and press E to
+exit. Choose another working car. Disabled cars persist across saves.
+
 Press E for the nearby red car. W drives forward, S slows and reverses,
 A/D steer and Space brakes. Stop and press E to step out.
 

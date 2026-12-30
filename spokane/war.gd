@@ -107,7 +107,7 @@ func snapshot():
 	var pos = city.player.position
 	var car = life.cars.find(life.riding)
 	var person = [pos.x,pos.z,hp,city.zoom,car,life.riding.body.rotation.y if car>=0 else 0.0]
-	return {"ground":start.pack() if ground else null,"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,
+	return {"ground":start.pack() if ground else null,"live_caps":live_caps,"format":FORMAT,"map":Geography.signature(city.profile),"player":person,"disabled_cars":life.disabled_cars(),
 		"projects":projects.pack(),"deployment":deployment.pack(),"locations":locations,"properties":city.geo.conversions,"saved":Time.get_unix_time_from_system(),
 		"population":life.pop.pack(),"org":org.pack(),"owners":city.owners,"fallen":fallen,"respect":respect,
 		"posts":posts,"crew":companions,"fronts":fronts.pack()}
@@ -155,6 +155,14 @@ static func read_slot(path,profile):
 	for field in ["owners","crew","fallen","player"]:
 		if not data.get(field) is Array:
 			return null
+	if not data.get("disabled_cars",[]) is Array:
+		return null
+	for row in data.get("disabled_cars",[]):
+		if not row is Array or row.size()!=4:
+			return null
+		for value in row:
+			if typeof(value) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(value):
+				return null
 	if data.owners.size()!=profile.data.blocks.size() or data.player.size()!=6 or not data.has("respect"):
 		return null
 	if not data.org.has_all(["rank","team","names","people","events","grievances","home","conflicts","next_split"]):
@@ -214,6 +222,7 @@ func restore():
 	restored = true
 	live_caps = data.live_caps
 	city.geo.conversions = data.properties
+	life.restore_disabled(data.get("disabled_cars",[]))
 	var p = data.player
 	city.player.position = city.geo.clamp_point(Vector3(p[0],0,p[1]))
 	hp = p[2]
@@ -521,6 +530,8 @@ func advance_shots(delta):
 					fronts.provoke(victim)
 				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 		elif not wall.is_empty():
+			if wall.collider.has_meta("vehicle"):
+				life.vehicle_hit(wall.collider)
 			impacts.hit_world(wall,shot.dir,city.player.position)
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)

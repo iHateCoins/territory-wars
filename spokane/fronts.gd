@@ -610,7 +610,7 @@ func update_front(f,delta):
 # make a player standing on the road a target for a squadmate's trespass.
 func trespass():
 	var groups = {}
-	var player_block = territory(city.player.position) if on_foot() else -1
+	var player_block = territory(city.player.position) if on_foot() or war.life.riding!=null else -1
 	if player_block>=0 and city.gang(player_block)!=war.org.team:
 		groups[player_block] = []
 	for n in war.roster:

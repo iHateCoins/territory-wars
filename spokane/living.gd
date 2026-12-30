@@ -3,6 +3,8 @@ extends Node3D
 # All paths are measured in metres along the real block perimeter.
 const PAINT = ["d35445","427daf","e6b84c","d8dfdb","438b83","874f65"]
 const NAMES = ["Rae","Kit","Ivy","Cal","Dee","Ren","Bo","Sol","Lou","Max","Vic","Lee","Sky","Jo","Ty","Ash","Moe","Kai","Ada","Roy","Bea","Hal","Nia","Jax","Sam","Lex","Ray","Ben"]
+const DISABLE_CHANCE = 0.13
+var damage_rng = RandomNumberGenerator.new()
 const DRIVER_SPEED = 23.0
 var world
 var cars := []
@@ -86,7 +88,7 @@ func make_car(path,offset,index,parked):
 	body.rotation.y = atan2(-forward.x,-forward.z)
 	body.set_meta("vehicle",cars.size())
 	view.previous = body.transform
-	cars.append({"view":view,"motion":Vector3.ZERO,"spin":0.0,"sliding":false,"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
+	cars.append({"disabled":false,"view":view,"motion":Vector3.ZERO,"spin":0.0,"sliding":false,"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
 
 func populate(city):
 	world = city
@@ -247,7 +249,40 @@ func integrate(car,delta):
 		body.position = limited
 	world.impact.sweep(car,car.motion,delta)
 
+func vehicle_hit(body):
+	var car = cars[body.get_meta("vehicle")]
+	if car.disabled or damage_rng.randf()>=DISABLE_CHANCE:
+		return
+	car.disabled = true
+	world.war.dirty = true
+	if riding==car:
+		say("Engine disabled   •   Space to brake")
+	else:
+		car.sliding = true
+
+func disabled_cars():
+	var result = []
+	for i in cars.size():
+		var car = cars[i]
+		if car.disabled:
+			var body = car.body
+			result.append([i,body.position.x,body.position.z,body.rotation.y])
+	return result
+
+func restore_disabled(rows):
+	for row in rows:
+		var i = int(row[0])
+		if i<0 or i>=cars.size():
+			continue
+		var car = cars[i]
+		car.disabled = true
+		car.body.position = Vector3(row[1],0,row[2])
+		car.body.rotation.y = row[3]
+		car.view.previous = car.body.transform
+
 func drive(delta,steer,throttle,brake):
+	if riding.disabled:
+		throttle = 0
 	var body = riding.body
 	var forward = -body.basis.z
 	speed = riding.motion.dot(forward)
@@ -278,7 +313,7 @@ func traffic(delta):
 				car.sliding = false
 				car.offset = car.path.get_closest_offset(body.position)
 			continue
-		if car.parked:
+		if car.parked or car.disabled:
 			continue
 		var step = car.pace*delta
 		var next = fposmod(car.offset+step,car.path.get_baked_length())
@@ -361,9 +396,13 @@ func tick(delta,x,z):
 			exit_car()
 	else:
 		var vehicle = null
+		var broken_nearby = false
 		var range_left = 5.6
 		for car in cars:
 			var d = car.body.position.distance_to(world.player.position)
+			if car.disabled:
+				broken_nearby = broken_nearby or d<5.6
+				continue
 			if car.parked and not car.sliding and d<range_left:
 				vehicle = car
 				range_left = d
@@ -377,6 +416,8 @@ func tick(delta,x,z):
 				world.player.collision_layer = 0
 				world.player.position = vehicle.body.position
 				remaining = 0
+		elif broken_nearby:
+			prompt = "Vehicle disabled     "
 		if nearest!=null:
 			var i = nearest.block
 			var who = nearest.title
@@ -393,6 +434,6 @@ func tick(delta,x,z):
 				say(who+"   •   "+line)
 	request = 0
 	if riding!=null:
-		prompt = "[Space] Brake     [E] Exit when stopped"
+		prompt = ("ENGINE DISABLED     " if riding.disabled else "")+"[Space] Brake     [E] Exit when stopped"
 	return message if remaining>0 else prompt
 
