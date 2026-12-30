@@ -1,7 +1,41 @@
-Territory Wars | M8.6.2 • Downtown Spokane
+Territory Wars | M9.6 • Downtown Spokane
 Open project.godot in Godot 4 and press F5.
 
-M8.6.2 • New game / Ground Up
+M9.0–M9.6 • Ground Up
+
+Start a fresh Ground Up game for the founding loadouts. The Boss, Captain,
+Lieutenant and two Soldiers each have one Legacy Pistol with 15 loaded
+rounds. Recruits start broke and unarmed. Promotions grant no equipment.
+Standard and Influence retain their previous weapon rules.
+
+On foot, Q or I opens your kit and points to the nearest friendly counter.
+Time keeps running. Open the panel beside HQ or a working Clubhouse to
+collect wages held there. Return recovered syndicate receipts at HQ.
+Spend personal cash with the number keys while the counter is open.
+
+1   Legacy Pistol       $30   Empty, 15-round magazine
+2   One round            $1   9 mm
+3   Fifteen rounds      $15
+4   Backpack            $48   Raises goods capacity from 10 to 15
+5   Light vest          $90   Cuts bullet damage by 25%
+
+X reloads in 1.6 seconds. Empty magazines reload automatically with spare
+rounds. L takes nearby loot. Excess gear stays on the ground. Stand next
+to a stopped parked or disabled car and press T to stow everything or Y
+to retrieve what fits. Stowed delivery money becomes sealed receipts.
+Death drops your belongings, including the rounds left in your pistol.
+
+NPCs shop with their own money. Armed patrols can join assaults. Most
+shooters shorten their engagement range as ammunition runs low.
+HQ begins with 10 pistols, 300 rounds, five backpacks and five vests.
+New Clubhouses wait for a delivery. Each counter holds 10% for the gang
+and 90% for the supplier until pickup. DeadDrop vans follow street routes
+between the map edge, HQ and Clubhouses. A separate payment van must
+reach a construction site before the build timer runs. Disabling a van
+drops its cargo and removes the van. An interrupted build payment
+cancels that project. Vans follow scripted routes and cannot be driven.
+
+New game / Ground Up
 Foundry, Signal and Violet Club start with one block each and $1,000
 in each treasury. The other 25 blocks are neutral. Every gang has one
 Boss, one Captain, one Lieutenant, two Soldiers and four Recruits.
@@ -18,7 +52,7 @@ When you serve under an NPC Boss, watch for orders and join on foot.
 In Ground Up each accepted order costs the attacking HQ $500, including
 neutral claims and NPC orders. Failed assaults are not refunded. Backup
 costs nothing extra. Standard and Influence have no treasury or fee.
-Nearby Recruits and Soldiers leave patrol or deliveries to attack. Guards
+Nearby armed Recruits and Soldiers leave patrol or deliveries to attack. Guards
 and officers stay at their posts. A staging block must have spare fighters
 within support range. If displaced, a Boss can order recovery from inside
 the target. The isolated border drill still triggers on entry.
@@ -26,7 +60,7 @@ the target. The isolated border drill still triggers on entry.
 M shows HQ crowns and blue F factory markers. Starting buildings consume
 housing immediately. Start on the HQ sidewalk. Follow the gold marker to
 the factory pickup point and press B on foot. Stock starts at 24 units.
-Carry up to 10. Your next marker shows a potential customer. Press B to
+Carry up to 10 without a backpack. Your next marker shows a potential customer. Press B to
 sell for $10 on a friendly block. The same customer waits 45 seconds.
 V switches between customers and the nearest working Soldier when you
 carry cash. Press B beside that Soldier to hand over your proceeds.
@@ -84,7 +118,7 @@ Every two minutes up to 80% of the reserve supplements guard pay toward
 pay at clubhouses. Shortfalls are shared proportionally. The last observed
 average is used if that role made no deliveries. Otherwise unpaid active
 members except the Boss split the remainder, capped at 60% of mean Recruit
-pay each. Leftovers go to HQ. Non-Boss NPCs spend up to $1 per period.
+pay each. Leftovers go to HQ. Members collect pay at the issuing counter.
 Prolonged hardship slowly affects loyalty and ambition. No debt accrues.
 
 Property
@@ -102,6 +136,7 @@ block. HQ and factory share a block only at founding. AI bosses use the
 same prices and can build for your gang until you become Captain.
 
 Automated checks from the project root
+godot --headless --fixed-fps 60 -s tests/m9_supply.gd
 godot --headless --fixed-fps 60 -s spokane/check_ground.gd
 godot --headless --fixed-fps 60 -s spokane/check_payroll.gd
 godot --headless --fixed-fps 60 -s spokane/check_economy.gd -- 120

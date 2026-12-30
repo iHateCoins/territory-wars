@@ -545,7 +545,7 @@ func panel(live,field):
 		if sources.size()>3:
 			label(824,490,"   ".join(sources.slice(3,7)),12,MUTED,308)
 		if projects.building(i):
-			info(507,"Factory" if projects.sites[i].get("factory",false) else "Clubhouse",projects.clock(projects.sites[i].left),GOLD)
+			info(507,"Factory" if projects.sites[i].get("factory",false) else "Clubhouse",projects.build_status(i),GOLD)
 			if w.ground and own and w.start.may_order(i,true):
 				button(BUILD_BUTTON,"Confirm  ·  No refund" if confirming else "Cancel construction")
 		elif own:

@@ -95,6 +95,7 @@ func pose(dt,velocity,crouch=0.0):
 	bind_rig()
 	clock += dt
 	alert = maxf(0,alert-dt)
+	rig.set_bone_pose_scale(15,Vector3.ONE if armed else Vector3.ONE*0.0001)
 	var aiming = armed and (alert>0 or (hero and velocity.length()<7))
 	ready_weight = move_toward(ready_weight,float(aiming),dt*6)
 	speed = lerpf(speed,minf(velocity.length(),10),1.0-exp(-dt*16))

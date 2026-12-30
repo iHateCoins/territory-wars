@@ -145,7 +145,7 @@ func hit_world(hit,dir,focus):
 	if n.is_zero_approx(): n = -dir
 	if n.dot(dir)>0: n = -n
 	var surface
-	if hit.collider.has_meta("vehicle"):
+	if hit.collider.has_meta("vehicle") or hit.collider.has_meta("freight"):
 		surface = surfaces.vehicle(hit.collider,hit.position,n,dir)
 	else:
 		surface = surfaces.facade(hit.position,n)

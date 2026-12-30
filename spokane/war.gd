@@ -49,12 +49,15 @@ func setup(world):
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not fresh and initial==null:
 		initial = read_slot(save_path,city.profile)
+	var initial_equipped = initial!=null and initial.get("ground")!=null and initial.ground.wallet.has("kit")
 	if initial!=null:
 		ground = initial.get("ground")!=null
 		live_caps = initial.live_caps
 	if ground:
 		live_caps = true
 		start.setup(self)
+		start.q = preload("quartermaster.gd").new()
+		start.q.setup(self)
 	for npc in life.walkers:
 		if npc.member:
 			npc.team = city.gang(npc.block)
@@ -80,6 +83,12 @@ func setup(world):
 	for g in city.GANGS.size():
 		org.fill(g,false)
 	if ground:
+		if not restored or not initial_equipped:
+			start.issue_initial()
+		for i in deployment.bases:
+			if deployment.bases[i] in ["HQ","Clubhouse"]:
+				start.q.open(i,deployment.bases[i]=="HQ")
+		start.weapons()
 		start.staff()
 	if not restored and (org.team!=0 or city.gang(city.geo.start_block)!=org.team or fronts.battles.has(city.geo.start_block)):
 		reset_player()
@@ -428,12 +437,12 @@ func follow(delta):
 			var speed = clampf(4.0+dir.length()*1.6,5,12)
 			body.position = body.position.move_toward(point,delta*speed)
 
-func clear_line(a,b,driver=false):
+func clear_line(a,b,driver=false,mask=3):
 	var lift = Vector3.UP*1.3
 	var exclude: Array[RID] = [city.player.get_rid()]
 	if driver and life.riding!=null:
 		exclude.append(life.riding.body.get_rid())
-	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,3,exclude)
+	var ray = PhysicsRayQueryParameters3D.create(a+lift,b+lift,mask,exclude)
 	return city.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func launch(origin,direction,power,color,team,personal=false,shooter=null):
@@ -454,6 +463,10 @@ func launch(origin,direction,power,color,team,personal=false,shooter=null):
 		"damage":power,"color":color,"team":team,"personal":personal,"shooter":shooter})
 
 func damage(victim,power,impulse,source=null):
+	if ground and source!=null and not source.get("ram",false):
+		var bag = start.wallet if victim==null else start.accounts.get(victim.title)
+		if bag!=null and bag.kit.vest>0:
+			power *= 0.75
 	if source!=null and (source.get("personal",false) or source.get("shooter")!=null):
 		var health = hp if victim==null else victim.hp
 		var team = org.team if victim==null else victim.team
@@ -559,13 +572,22 @@ func advance_shots(delta):
 					fronts.provoke(victim)
 				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot)
 		elif not wall.is_empty():
-			if wall.collider.has_meta("vehicle"):
+			if ground and wall.collider.has_meta("freight"):
+				start.q.freight.hit(wall.collider)
+			elif wall.collider.has_meta("vehicle"):
 				hit_vehicle(wall.collider,shot)
 			impacts.hit_world(wall,shot.dir,city.player.position)
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)
 
 func shoot():
+	if ground:
+		if not start.Gear.fire(start.wallet,start.elapsed):
+			cooldown = 0.25
+			if start.wallet.kit.reload_at<=0:
+				life.say("Unarmed   •   Visit a Quartermaster" if start.wallet.kit.pistol==0 else "Out of ammunition")
+			return
+		dirty = true
 	launch(city.player.position,city.aim,20,Color("ffdc73"),org.team,true)
 	cooldown = 0.34
 
@@ -608,7 +630,8 @@ func tick(delta,firing):
 	gunfire.trace(shots,city.player.position)
 	if hp<=0:
 		if ground:
-			start.ledger.drop(start.wallet)
+			start.q.drop(start.wallet,org.team,city.player.position)
+			start.q.menu = false
 		if city.impact.stunned<=0:
 			city.impact.ragdoll(city.player.position,city.model,Vector3(2,2,1),6)
 		for team in fronts.incidents.keys():
@@ -673,7 +696,7 @@ func status():
 		var remaining = projects.sites[work].left
 		var at = Vector2(right,85)
 		plate(at,width,34,gold)
-		caption(at+Vector2(10,20),"BUILD   #%d     %s" % [work+1,projects.clock(remaining)],gold,13)
+		caption(at+Vector2(10,20),"BUILD   #%d     %s" % [work+1,projects.build_status(work)],gold,13)
 		draw_rect(Rect2(at+Vector2(10,26),Vector2((width-20)*(1-remaining/projects.BUILD),3)),gold)
 	var hint = ""
 	if not fronts.incidents.is_empty():
@@ -735,6 +758,7 @@ func _draw():
 	status()
 	if ground:
 		start.draw()
+		start.q.draw()
 	var cam = city.camera
 	for npc in squad+rivals:
 		if not npc.body.visible:

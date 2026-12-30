@@ -89,9 +89,9 @@ func run():
 	for k in 3:
 		s.work()
 	check(s.funds(soldier).earned==100 and s.funds(lt).earned==80 and s.funds(captain).earned==70,"NPC delivery shares")
-	var total = s.wallet.earned+s.reserves.get(0,0)+s.treasury[0]-100000
+	var total = s.q.held_cash()+s.wallet.wealth+s.reserves.get(0,0)+s.treasury[0]-100000
 	for bag in s.accounts.values():
-		total += bag.earned
+		total += bag.wealth
 	check(soldier.reputation==0.5 and lt.reputation==0.5 and captain.reputation==0.5,"Each link earns half a point")
 	check(total==1000,"First sale balances to the cent")
 	var next = city.CITY.blocks[home].adj[0]

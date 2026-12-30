@@ -150,7 +150,7 @@ func nearby(team,source,goal,defending=false):
 	for n in list:
 		if n.block==source and defending:
 			eligible_units.append(n)
-		elif not defending and (n.rank not in [0,1] or (war.ground and war.start.guards.has(n.title))):
+		elif not defending and (n.rank not in [0,1] or (war.ground and (war.start.guards.has(n.title) or not war.start.can_fight(n)))):
 			continue
 		elif defending and war.ground and war.start.protected_post(n):
 			continue
@@ -291,7 +291,7 @@ func target_order(i,commit=false):
 			best = count
 			src = j
 	if src<0:
-		return "No spare recruits or soldiers nearby"
+		return "No armed patrols available"
 	return start(src,i,true) if commit else ""
 
 func start(src,i,player_led):
@@ -313,7 +313,7 @@ func start(src,i,player_led):
 			return "Outside attack range"
 		gate = links[Vector2i(src,i)]
 		if nearby(g,src,gate).is_empty():
-			return "No spare recruits or soldiers nearby"
+			return "No armed patrols available"
 	var owner = city.gang(i)
 	if incidents.has(owner) and incidents[owner].block==i:
 		end_incident(owner)
@@ -742,6 +742,20 @@ func engage(units,involved,personal=false):
 		if choices.is_empty():
 			continue
 		choices.sort_custom(func(a,b):return origin.distance_squared_to(a)<origin.distance_squared_to(b))
+		if war.ground:
+			var bag = war.start.funds(n)
+			if not war.start.Gear.armed(bag):
+				var away = (origin-choices[0]).normalized()
+				for angle in [0.0,0.85,-0.85,1.5,-1.5]:
+					var dest = city.geo.clamp_point(origin+away.rotated(Vector3.UP,angle)*6)
+					if nav.clear(origin,dest) and not n.has("sidestep"):
+						n.sidestep = dest
+						break
+				n.timer = 1.25
+				continue
+			var remaining = bag.kit.ammo+bag.kit.loaded
+			if not n.reckless and remaining<15 and origin.distance_to(choices[0])>(8.0 if remaining<=5 else 15.0):
+				continue
 		var aim = null
 		var blocked = null
 		var people = []
@@ -769,6 +783,10 @@ func engage(units,involved,personal=false):
 		n.safe_in = 4.0
 		n.timer = 0.95 if n.role=="crew" else 1.3
 		n.wait = 0.6
+		if war.ground:
+			if not war.start.Gear.fire(war.start.funds(n),war.start.elapsed):
+				continue
+			war.dirty = true
 		war.launch(origin,dir,12,city.COLORS[n.team],n.team,false,n)
 
 func select_focus():

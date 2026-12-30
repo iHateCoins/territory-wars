@@ -232,7 +232,8 @@ func reason(i):
 
 func transfer(npc,g,i):
 	if war.ground:
-		war.start.ledger.drop(war.start.funds(npc))
+		war.start.q.leave_team(war.start.funds(npc),npc.team,npc.body.position)
+		war.start.q.release_pay(npc.title)
 	npc.team = g
 	npc.rank = 1
 	npc.loyalty = 80
@@ -266,7 +267,8 @@ func found(label,i):
 		war.patrol(npc,npc.block)
 	war.squad.clear()
 	if war.ground:
-		war.start.ledger.drop(war.start.wallet)
+		war.start.q.leave_team(war.start.wallet,team,city.player.position)
+		war.start.q.release_pay("@player")
 	team = 3
 	player_rank = 4
 	home = i
@@ -280,6 +282,8 @@ func found(label,i):
 	clear_post(i,0)
 	fill(team)
 	war.projects.headquarters(i)
+	if war.ground:
+		war.start.q.open(i)
 	apply_colors()
 	record("You founded "+label+" on #%d." % (i+1))
 	war.save_state()
@@ -314,6 +318,8 @@ func split():
 				break
 		clear_post(i,old)
 		war.projects.headquarters(i)
+		if war.ground:
+			war.start.q.open(i)
 		fill(g)
 		record(npc.title+" broke away from "+city.GANGS[old]+" with #%d." % (i+1),npc)
 		return

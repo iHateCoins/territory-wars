@@ -109,6 +109,9 @@ func eliminate(team,lost):
 			captured(i)
 	notify(lost,"%s eliminated at #%d" % [city.GANGS[team],lost+1])
 
+func build_status(i):
+	return "DeadDrop en route" if sites[i].has("shipment") else clock(sites[i].left)
+
 static func clock(seconds):
 	var t = ceili(seconds)
 	return "%d:%02d" % [t/60,t%60]
@@ -149,7 +152,7 @@ func reason(team,i):
 		return "Outside friendly influence"
 	var current = active(team)
 	if current>=0:
-		return "Building #%d   %s" % [current+1,clock(sites[current].left)]
+		return "Building #%d   %s" % [current+1,build_status(current)]
 	if cooldowns.has(team):
 		return "Next project in "+clock(cooldowns[team])
 	return ""
@@ -183,8 +186,16 @@ func begin(team,i,id,factory=false,automatic=false):
 		if war.start.treasury.get(team,0)<price:
 			return false
 		war.start.treasury[team] -= price
-		war.start.ledger.spent += price
+
 	sites[i] = {"building":id,"team":team,"left":BUILD,"factory":factory}
+	if war.ground:
+		var hq = war.start.base_for(team)
+		var freight = war.start.q.freight
+		if hq<0 or not freight.dispatch(team,hq,i,price):
+			war.start.treasury[team] += price
+			sites.erase(i)
+			return false
+		sites[i].shipment = freight.serial
 	city.geo.convert(id,"Construction")
 	war.deployment.bases[i] = "Construction"
 	sync_population(i)
@@ -195,6 +206,7 @@ func begin(team,i,id,factory=false,automatic=false):
 
 func captured(i,was_hq=false):
 	if war.ground:
+		war.start.q.captured(i,was_hq)
 		war.start.lost(i)
 	if war.live_caps:
 		securing[i] = SECURE
@@ -209,6 +221,14 @@ func captured(i,was_hq=false):
 			return
 		announce(site.team,"%s lost %s on #%d." % [city.GANGS[site.team],"construction" if site.left>0 else "a clubhouse",i+1])
 	war.dirty = true
+
+func cancel_shipment(i):
+	unmark(i)
+	city.geo.convert(sites[i].building,"")
+	sites.erase(i)
+	war.deployment.bases.erase(i)
+	sync_population(i)
+	notify(i,"Contract payment lost on the way to #%d" % (i+1))
 
 func abandon(i):
 	var g = war.org.team
@@ -242,6 +262,8 @@ func complete(i):
 		notify(i,"%s opened a factory on #%d." % [city.GANGS[site.team],i+1])
 		return
 	war.deployment.bases[i] = "Clubhouse"
+	if war.ground:
+		war.start.q.open(i)
 	city.geo.convert(site.building,"Clubhouse")
 	mark(i)
 	cooldowns[site.team] = COOLDOWN
@@ -268,7 +290,7 @@ func tick(dt):
 		var site = sites[i]
 		if city.gang(i)!=site.team:
 			war.org.clear_post(i,site.team)
-		elif site.left>0:
+		elif site.left>0 and not site.has("shipment"):
 			site.left -= dt
 			if site.left<=0.00001:
 				complete(i)
@@ -347,6 +369,8 @@ func restore(data):
 		var r = data.records[k]
 		var i = int(k)
 		sites[i] = {"building":int(r.building),"team":int(r.team),"left":r.left,"factory":r.get("factory",false)}
+		if r.has("shipment"):
+			sites[i].shipment = int(r.shipment)
 		mark(i)
 		war.life.pop.totals[i] = mini(city.geo.street_count(i),city.geo.housing(i))
 

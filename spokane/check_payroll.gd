@@ -62,6 +62,9 @@ func run():
 	click(ui.BUILD_BUTTON)
 	check(sites.building(j) and s.treasury[0]==50000 and c.geo.housing(j)<housing,"HQ funds committed and housing displaced")
 	ui.close()
+	sites.tick(1)
+	check(sites.sites[j].left==180,"Construction waits for physical payment")
+	s.q.freight.tick(300)
 	sites.tick(90)
 	w.save_state()
 	c.free()
@@ -79,6 +82,7 @@ func run():
 	ledger.seed += 200000
 	check(sites.begin(0,j,id) and sites.abandon(j) and not sites.building(j),"Cancel without refund")
 	check(sites.begin(0,j,id),"Begin clubhouse")
+	s.q.freight.tick(300)
 	sites.tick(180)
 	check(s.region(0,j)==j,"Regional command")
 	var crew = w.org.members(0)
@@ -130,6 +134,7 @@ func benchmark(wartime):
 	var club = c.CITY.blocks[h].adj[0]
 	c.owners[club] = g
 	w.deployment.bases[club] = "Clubhouse"
+	s.q.shops[club] = {"team":g,"cut":0,"supplier":0,"due":{},"kit":s.Gear.empty()}
 	var sizes = [12,5,2,2,12,8,58,1] if wartime else [30,10,5,2,12,8,32,1]
 	var gross = 400000 if wartime else 1000000
 	var people = w.org.members(g)
@@ -191,11 +196,12 @@ func player_jobs():
 	s.officer_action(0,captain.body.position)
 	check(s.wallet.earned==180 and ledger.discrepancy(s)==0,"Player Lieutenant handoff")
 	s.depart(captain)
-	check(ledger.losses==770 and ledger.discrepancy(s)==0,"Casualty accounts for personal wealth and receipts")
+	check(s.q.caches.back().money+s.q.caches.back().receipts==770 and ledger.discrepancy(s)==0,"Casualty leaves wealth and receipts on site")
 	var j = c.CITY.blocks[h].adj[0]
 	c.owners[j] = 0
 	s.override_rank = true
 	w.projects.begin(0,j,c.geo.by_block[j][0])
+	s.q.freight.tick(300)
 	w.projects.tick(180)
 	s.override_rank = false
 	w.org.player_rank = 3
@@ -208,7 +214,7 @@ func player_jobs():
 	ledger.deposit(s,0,j,1000)
 	c.owners[j] = 1
 	w.org.clear_post(j,0)
-	check(ledger.losses==1390 and ledger.discrepancy(s)==0,"Captured clubhouse loses stored receipts exactly once")
+	check(s.q.caches.back().receipts==620 and ledger.discrepancy(s)==0,"Captured clubhouse drops stored receipts exactly once")
 	c.free()
 
 func soldier_batches():

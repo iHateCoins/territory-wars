@@ -239,6 +239,9 @@ func _input(event):
 				get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if war.ground and war.start.q.key(event.keycode):
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode==KEY_H and not chart.visible:
 			directory.open()
 			get_viewport().set_input_as_handled()

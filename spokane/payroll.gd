@@ -11,7 +11,7 @@ var spent = 0
 var expenses = 0
 
 static func purse():
-	return {"goods":0,"cash":0,"earned":0,"batches":[0,0,0,0],"regional":0,"wealth":0,"period":0,"last":0,"jobs":0,"hardship":0,"service":0,"direct":[0,0,0,0]}
+	return {"kit":preload("inventory.gd").empty(),"goods":0,"cash":0,"earned":0,"batches":[0,0,0,0],"regional":0,"wealth":0,"period":0,"last":0,"jobs":0,"hardship":0,"service":0,"direct":[0,0,0,0]}
 
 func book(g):
 	if not books.has(g):
@@ -46,17 +46,25 @@ func drop(b):
 	b.batches.fill(0)
 	b.regional = 0
 
+# Wage accrual counts toward the pay period. Cash stays at the counter.
+func envelope(s,i,person,b,amount):
+	if amount<=0:
+		return
+	b.earned += amount
+	b.period += amount
+	s.q.earmark(i,person,amount)
+
 func guard_pay(s,i,amount):
 	var names = s.guards.keys().filter(func(id):return s.guards[id]==i)
 	if names.is_empty():
 		return 0
 	for j in names.size():
-		pay(s.accounts[names[j]],floori(float(amount)/names.size())+int(j<int(amount)%names.size()))
+		envelope(s,i,names[j],s.accounts[names[j]],floori(float(amount)/names.size())+int(j<int(amount)%names.size()))
 	return amount
 
 func deposit(s,g,i,gross):
 	var unused = roundi(gross*0.08)-guard_pay(s,i,roundi(gross*0.08))
-	s.treasury[g] += unused
+	s.q.shops[i].cut += unused
 	clubs[i] = clubs.get(i,0)+gross
 
 func settle(s,g,i,local,regional):
@@ -69,7 +77,7 @@ func settle(s,g,i,local,regional):
 static func condition(b):
 	return "Wealthy" if b.wealth>=10000 else "Comfortable" if b.wealth>=1000 else "Struggling" if b.wealth>0 else "Broke"
 
-func distribute(pool,needs):
+func distribute(s,hq,pool,needs):
 	var total = 0
 	for entry in needs:
 		total += entry[1]
@@ -79,12 +87,19 @@ func distribute(pool,needs):
 		if total<=0:
 			break
 		var share = floori(float(left)*entry[1]/total)
-		pay(entry[0],share)
+		envelope(s,hq,entry[2],entry[0],share)
 		left -= share
 		total -= entry[1]
 	return cost-left
 
 func close_period(s,g):
+	var hq = -1
+	for i in s.q.shops:
+		if s.q.shops[i].team==g and s.war.deployment.bases.get(i)=="HQ":
+			hq = i
+			break
+	if hq<0:
+		return
 	var row = book(g)
 	var people = []
 	var totals = [0,0]
@@ -111,12 +126,12 @@ func close_period(s,g):
 		var b = entry[0]
 		if entry[2] in ["HQ","Clubhouse"]:
 			var goal = roundi(row.soldier*1.25 if entry[2]=="HQ" else row.recruit*1.10)
-			guards.append([b,maxi(0,goal-b.period)])
-	row.bonus = distribute(floori(pool*0.8),guards)
+			guards.append([b,maxi(0,goal-b.period),entry[3].title])
+	row.bonus = distribute(s,hq,floori(pool*0.8),guards)
 	for entry in people:
 		if entry[1]!=4 and entry[0].period==0:
-			idle.append([entry[0],floori(row.recruit*0.6)])
-	row.welfare = distribute(pool-row.bonus,idle)
+			idle.append([entry[0],floori(row.recruit*0.6),entry[3].title if entry[3]!=null else "@player"])
+	row.welfare = distribute(s,hq,pool-row.bonus,idle)
 	s.treasury[g] += pool-row.bonus-row.welfare
 	s.reserves[g] = 0
 	var poor = 0
@@ -125,7 +140,7 @@ func close_period(s,g):
 		var b = entry[0]
 		var n = entry[3]
 		if n!=null and n.rank!=4:
-			var cost = mini(b.wealth,100)
+			var cost = mini(b.wealth,100) if s.q.at_site(hq,g,n.body.position) else 0
 			expenses += cost
 			b.wealth -= cost
 			b.hardship = mini(10,b.hardship+1) if b.wealth==0 else maxi(0,b.hardship-2)
@@ -157,7 +172,8 @@ func discrepancy(s):
 	for gross in clubs.values():
 		delta -= roundi(gross*0.62)
 	for b in s.accounts.values()+[s.wallet]:
-		delta -= carried(b)+b.wealth
+		delta -= carried(b)+b.wealth+b.get("recovered",0)
+	delta -= s.q.held_cash()
 	return delta
 
 func pack():

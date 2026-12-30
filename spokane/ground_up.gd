@@ -3,11 +3,12 @@ extends RefCounted
 # The neutral owner is a map color, never a faction or a recruiting team.
 const NEUTRAL = 7
 const OPENING = 9
-const CAPACITY = 10
+const Gear = preload("inventory.gd")
 const DROP_LIMIT = 10
 const COLLECTION_IDLE = 20.0
 const PRICE = 1000 # cents
 const STARTING_CASH = 100000
+var q
 var war
 var city
 var homes = []
@@ -156,6 +157,30 @@ func seed():
 	city.player.position = entrance(player_home,war.projects.sites[player_home].building)
 	city.district = player_home
 
+func issue_initial():
+	for n in war.roster:
+		if war.org.active(n) and n.rank>=1:
+			var b = funds(n)
+			b.kit.pistol = 1
+			b.kit.loaded = Gear.MAG
+	for b in accounts.values()+[wallet]:
+		if not b.has("kit"):
+			b.kit = Gear.empty()
+
+func can_fight(n):
+	return accounts.has(n.title) and Gear.armed(accounts[n.title])
+
+func weapons():
+	Gear.finish(wallet,elapsed)
+	city.model.armed = wallet.kit.pistol>0
+	for n in war.roster:
+		var b = accounts.get(n.title)
+		n.body.armed = b!=null and b.kit.pistol>0
+		if b!=null:
+			Gear.finish(b,elapsed)
+			if n.body.armed and b.kit.loaded==0:
+				Gear.reload_weapon(b,elapsed)
+
 func guard_target(team):
 	var workers = int(war.org.team==team and war.org.player_rank<2)
 	for n in war.roster:
@@ -164,7 +189,7 @@ func guard_target(team):
 	return clampi(workers-3,0,8)
 
 func pack():
-	return {"ledger":ledger.pack(),"blocks":blocks,"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
+	return {"supply":q.pack(),"ledger":ledger.pack(),"blocks":blocks,"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
 
 func restore(data):
 	for marker in markers.values():
@@ -192,8 +217,13 @@ func restore(data):
 	wallet = data.wallet
 	customers = data.customers
 	accounts = data.accounts
+	for b in accounts.values()+[wallet]:
+		if not b.has("kit"):
+			b.kit = Gear.empty()
 	elapsed = data.elapsed
 	player_home = int(data.home)
+	if data.has("supply"):
+		q.restore(data.supply)
 
 # Money is stored in cents. A batch retains its gross basis until the
 # Captain reaches HQ. Clubhouse receipts travel separately.
@@ -298,7 +328,7 @@ func customer(i,p,limit):
 	return best
 
 func collect(f,bag):
-	var count = mini(f.stock,CAPACITY-bag.goods)
+	var count = mini(f.stock,Gear.capacity(bag)-bag.goods)
 	bag.goods += count
 	f.stock -= count
 	war.dirty = true
@@ -639,11 +669,17 @@ func work():
 		if not n.has("errand"):
 			routes.erase(n.title)
 		n.erase("errand")
-		if not ready(n) or guards.has(n.title) or city.gang(n.block)!=n.team:
+		if not ready(n) or city.gang(n.block)!=n.team:
 			continue
 		var p = n.body.position
 		var b = funds(n)
 		var g = n.team
+		if not Gear.armed(b) and not q.caches.is_empty():
+			q.loot(p,n)
+		if workload(n)==0 and q.shop_task(n,b):
+			continue
+		if guards.has(n.title):
+			continue
 		# Let distributors converge before starting the trip upstream.
 		if drops(b)>0 and drops(b)<DROP_LIMIT and elapsed-b.get("last_drop",-COLLECTION_IDLE)<COLLECTION_IDLE:
 			n.errand = p
@@ -710,6 +746,8 @@ func hiring(g,free):
 
 func tick(dt):
 	elapsed += dt
+	weapons()
+	q.freight.tick(dt)
 	if elapsed>=ledger.due:
 		ledger.due += Payroll.PERIOD
 		for g in treasury:
@@ -741,7 +779,7 @@ func draw():
 	var mint = Color("54e2ba")
 	war.plate(Vector2(16,84),226,77,mint)
 	war.caption(Vector2(28,105),"YOU   $%.2f      HQ   $%.2f" % [wallet.wealth/100.0,treasury.get(war.org.team,0)/100.0],mint,13)
-	var load_text = "Drops %d/%d" % [drops(wallet),DROP_LIMIT] if drops(wallet)>0 else "Goods %d/10" % wallet.goods
+	var load_text = "Drops %d/%d" % [drops(wallet),DROP_LIMIT] if drops(wallet)>0 else "Goods %d/%d" % [wallet.goods,Gear.capacity(wallet)]
 	war.caption(Vector2(28,127),"%s    Carrying $%.2f" % [load_text,Payroll.carried(wallet)/100.0],Color.WHITE,13)
 	var toggle = ""
 	if wallet.cash:
@@ -765,6 +803,6 @@ func depart(n):
 	guards.erase(n.title)
 	if accounts.has(n.title):
 		var b = accounts[n.title]
-		ledger.drop(b)
-		ledger.losses += b.wealth
+		q.drop(b,n.team,n.body.position)
+		q.release_pay(n.title)
 		accounts.erase(n.title)
