@@ -93,6 +93,7 @@ func elevation(w,id,a,b,outward,info,j):
 	var pitch = length/bays
 	var entrance = floori(bays*0.5)
 	var shop = length>=10.0
+	var edge_info = w.war.impacts.surfaces.register(id,a,b,info.style,shop,pitch)
 	var ledge_color = trim if not concrete else DARK
 	if tower and length>=2.8:
 		tag(w,id,TRIM)
@@ -136,6 +137,9 @@ func elevation(w,id,a,b,outward,info,j):
 					fraction = 0.35 if door else 0.30
 				half_width = minf(pitch*fraction,1.48 if ground else 1.16)
 			var span = axis*half_width
+			if level==0:
+				# Atlas cell six is the closed metal shutter.
+				edge_info.panels.append(Vector4(pitch*(k+0.5),-half_width if tile==6 else half_width,bottom.y,upper.y))
 			if concrete and not ground:
 				tag(w,id,TRIM)
 				var frame = span+axis*minf(0.105,pitch*0.08)

@@ -20,7 +20,7 @@ var rivals := []
 var fallen := []
 var gunfire = preload("gunfire.gd").new()
 var shots := []
-var flashes := []
+var impacts = preload("bullet_impacts.gd").new()
 var hp := 100.0
 var cooldown := 0.0
 var projects = preload("sites.gd").new()
@@ -37,6 +37,8 @@ var refresh_in := 0.0
 
 func setup(world):
 	world.add_child(gunfire)
+	world.add_child(impacts)
+	impacts.fade = world.occlusion.pixels
 	city = world
 	life = city.life
 	life.pop.war = self
@@ -511,7 +513,7 @@ func advance_shots(delta):
 		shot.speed *= exp(-0.38*dt)
 		shot.pos = end
 		if best<INF:
-			flashes.append([start+shot.dir*best,Color("fff7dc"),0.12])
+			impacts.hit_person(start+shot.dir*best+lift,shot.dir,city.player.position)
 			if victim!=null and not victim.member:
 				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot.personal,shot.shooter)
 			else:
@@ -519,7 +521,7 @@ func advance_shots(delta):
 					fronts.provoke(victim)
 				damage(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4)
 		elif not wall.is_empty():
-			flashes.append([wall.position-lift,Color("ffb974"),0.1])
+			impacts.hit_world(wall,shot.dir,city.player.position)
 		if best<INF or not wall.is_empty() or shot.time<=0:
 			shots.erase(shot)
 
@@ -550,10 +552,7 @@ func reset_player():
 
 func tick(delta,firing):
 	gunfire.advance(delta)
-	for flash in flashes.duplicate():
-		flash[2] -= delta
-		if flash[2]<=0:
-			flashes.erase(flash)
+	impacts.advance(delta)
 	if writer.is_started() and not writer.is_alive():
 		finish_write()
 	write_in -= delta
@@ -708,10 +707,3 @@ func _draw():
 		else:
 			draw_rect(Rect2(point+Vector2(-13,-16),Vector2(26,5)),Color.BLACK)
 			draw_rect(Rect2(point+Vector2(-12,-15),Vector2(24*npc.hp/60,3)),col)
-	for flash in flashes:
-		var p = cam.unproject_position(flash[0]+Vector3.UP*1.3)
-		var distance = 65*flash[2]
-		draw_circle(p,distance*1.7,Color(flash[1],0.2))
-		for j in 5:
-			var dir = Vector2.RIGHT.rotated(j*TAU/5.0)
-			draw_line(p,p+dir*distance,flash[1],1.6,true)

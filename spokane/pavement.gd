@@ -288,5 +288,6 @@ func build(w,decor,graph):
 				w.strip(p-axis*1.02,p+axis*1.02,0.46,WHITE)
 			decor.crossings += 1
 			decor.furniture.crossing(mid,axis,side)
+	w.war.impacts.surfaces.lots = decor.furniture.lots.duplicate()
 	decor.furniture.populate(w)
 	w.finish_batch(false,false)
