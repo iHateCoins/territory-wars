@@ -1,3 +1,4 @@
+#include "weather.gdshaderinc"
 uniform sampler2D fade_map : filter_nearest, repeat_disable;
 uniform sampler2D envelope : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D windows : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -94,6 +95,49 @@ void fragment() {
 		float grille = max(hub,max(spokes,0.59*rings));
 		paint *= mix(0.08+0.77*grille,1.0,rim);
 		rough = 0.52;
+	}
+	if (degradation>0.0 && surface!=10) {
+		vec2 q = world_pos.xz+weather_offset;
+		float upkeep = hash21(vec2(round(UV.x),weather_offset.y));
+		float age = clamp(exposure_at(world_pos.xz)*(0.61+0.64*upkeep),0.0,1.0);
+		int tile_id = int(round(UV2.x));
+		bool roof_skin = surface==0 && (tile_id==2 || tile_id==3);
+		if (roof_skin || surface==13 || surface==14 || surface==1) {
+			vec2 plane = q+vec2(0.21,0.8)*world_pos.y;
+			float fleck = mottling(plane*6.1);
+			float patina = mottling(plane*0.87)*0.48+mottling(plane*0.21)*0.52;
+			float water = smoothstep(0.56,0.75,patina+fleck*0.15);
+			float specks = smoothstep(0.6,0.79,patina*0.79+fleck*0.39);
+			paint *= 1.0-age*(water*0.43+specks*0.26);
+			if ((roof_skin && tile_id==3) || surface==13 || surface==14) {
+				paint = oxide(paint,age*specks*(roof_skin ? 0.78 : 1.03),fleck);
+			}
+			rough = mix(rough,0.94,age*specks);
+			if (roof_skin) {
+				rough = mix(rough,0.41,age*water*water);
+				paint *= mix(vec3(1.0),vec3(0.64,0.71,0.43),age*water*fleck);
+			}
+		} else if (surface==0) {
+			vec2 wall = vec2(wall_run,world_pos.y)+weather_offset;
+			float fleck = mottling(wall*5.3);
+			float streak = mottling(wall*vec2(2.95,0.31))*0.51+mottling(wall*vec2(0.8,0.18))*0.49;
+			float seep = smoothstep(0.48,0.78,streak+0.085*fleck);
+			float foot = 1.0-smoothstep(0.0,0.46+streak*2.13,world_pos.y);
+			float runoff = 1.0-smoothstep(0.0,2.3,mod(-world_pos.y+0.67,3.1));
+			float water = seep*(0.38+runoff*0.49)+foot*0.53;
+			paint = mix(paint,vec3(dot(paint,vec3(0.30,0.58,0.12))),age*0.35);
+			paint *= 1.0-age*min(0.79,water);
+			paint = oxide(paint,age*seep*runoff*fleck*0.53,fleck);
+			paint *= mix(vec3(1.0),vec3(0.58,0.69,0.37),foot*age);
+		} else {
+			// Silt collects along the lower edge. Keep the shop lights visible.
+			float rim = smoothstep(0.69,1.0,UV2.y);
+			float dust = mottling(q*3.7+vec2(world_pos.y*0.63));
+			float grime = age*(0.10+0.23*dust+0.44*rim*dust);
+			paint *= 1.0-grime;
+			EMISSION *= 1.0-0.75*grime;
+			rough += 0.28*grime;
+		}
 	}
 	ALBEDO = paint;
 	ROUGHNESS = rough;

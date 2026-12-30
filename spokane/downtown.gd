@@ -119,6 +119,15 @@ func buildings():
 	finish_batch()
 	occlusion.setup(buildings_mat)
 
+# Surface wear is visual only. A separate RNG keeps simulation and planting stable.
+func apply_weathering(value):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = profile.seed ^ 52017
+	var offset = Vector2(rng.randf_range(0,120),rng.randf_range(0,120))
+	for mat in [get_node("Streets").material_override,buildings_mat,occlusion.ghost]:
+		mat.set_shader_parameter("weather_offset",offset)
+		mat.set_shader_parameter("degradation",clampf(value,0,1))
+
 func _ready():
 	geo = Geography.new(profile)
 	CITY = profile.data
@@ -130,6 +139,7 @@ func _ready():
 	decor.roads(self)
 	buildings()
 	vegetation.build(self)
+	apply_weathering(profile.get("degradation",0.55))
 	add_child(player)
 	player.position = START
 	player.collision_mask = 7

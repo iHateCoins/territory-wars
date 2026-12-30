@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "weather.gdshaderinc"
 
 // UV.x is a surface tag from pavement.gd. World coordinates make the
 // aggregate continuous across independently imported road segments.
@@ -11,20 +12,6 @@ varying vec2 ground;
 
 void vertex() {
 	ground = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
-}
-
-float hash21(vec2 p) {
-	vec3 p3 = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-float mottling(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f*f*(3.0-2.0*f);
-	return mix(mix(hash21(cell),hash21(cell+vec2(1,0)),f.x),
-	           mix(hash21(cell+vec2(0,1)),hash21(cell+vec2(1,1)),f.x),f.y);
 }
 
 void fragment() {
@@ -76,6 +63,38 @@ void fragment() {
 	} else if (surface == 5) {
 		rough = 0.52;
 		base *= 0.87+chips*0.20;
+	}
+	if (degradation>0.0 && surface!=8 && surface!=6) {
+		vec2 q = ground+weather_offset;
+		bool slab = surface==2 || surface==9 || surface==7;
+		if (slab) { q += vec2(19.31,37.71); }
+		float age = exposure_at(ground);
+		float stain = mottling(q*0.43)*0.64+(slab ? mottling(q*0.23) : cloud)*0.36;
+		float pits = smoothstep(0.57,0.78,stain+grit*0.21+chips*0.12);
+		if (surface==1 || surface==2 || surface==4 || surface==9) {
+			// Fragment two narrow contours into fissures and secondary branches.
+			vec2 warped = q+vec2(chips-0.5,cloud-0.5)*0.32;
+			float fault = mottling(warped*0.49);
+			float branch = mottling(warped*1.24);
+			float seam = abs(fault-0.48);
+			float fracture = 1.0-smoothstep(0.006,0.032,seam);
+			fracture += (1.0-smoothstep(0.001,0.026,abs(branch-0.52)))*(1.0-smoothstep(0.0,0.17,seam));
+			float line = min(1.0,fracture)*smoothstep(0.42,0.66,stain+grit*0.13);
+			float breakage = smoothstep(0.66,0.77,stain+0.18*grit+0.12*chips);
+			float wear = age*(surface==4 ? 0.29 : (slab ? 0.64 : 0.87));
+			base *= 1.0-wear*min(0.76,0.53*breakage+0.71*line+0.14*pits);
+			base *= mix(vec3(1.0),vec3(1.08,0.88,0.65),wear*pits);
+			relief -= wear*(0.72*breakage+0.5*line);
+			rough = mix(rough,0.93,clamp(wear*breakage,0.0,1.0));
+		} else if (surface==3) {
+			// Leave a readable stripe even on the worst crossings.
+			base *= 1.0-0.51*age*smoothstep(0.57,0.73,stain+chips*0.28+grit*0.31);
+		} else if (surface==7) {
+			base *= 1.0-age*(0.13+pits*0.49);
+			base = mix(base,base*vec3(0.46,0.68,0.31),age*smoothstep(0.59,0.82,stain+grit*0.12));
+		} else if (surface==5 || surface==0) {
+			base = oxide(base,age*pits*(surface==5 ? 1.0 : 0.36),chips);
+		}
 	}
 	// Screen derivatives keep the bump amplitude bounded as the camera zooms.
 	vec2 slope = vec2(dFdx(relief),dFdy(relief))/max(fwidth(ground),vec2(0.03));
