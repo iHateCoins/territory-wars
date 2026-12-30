@@ -104,20 +104,9 @@ func plant(p,kind,scale,zone):
 	reserve(p,r)
 	return true
 
-func plan(profile,fixtures=[]):
-	sites.clear()
-	zones.clear()
-	exclusions.clear()
-	counts = [0,0,0,0]
-	grid.clear()
-	var cfg = profile.get("vegetation",{})
+# Also used to check salvage sites when vegetation is disabled.
+func index_map(profile,fixtures):
 	bounds = Rect2(Vector2.ZERO,profile.size)
-	density = clampf(cfg.get("density",1.0),0,2)
-	conifers = clampf(cfg.get("conifers",0.33),0,1)
-	dryness = clampf(cfg.get("dryness",0.35),0,1)
-	tint = Color(cfg.get("tint","ffffff"))
-	rng.seed = int(profile.seed)^691927
-	if density==0: return
 	var data = profile.data
 	for b in data.get("blocks",[]):
 		var zone = land(b.get("tags",{}))
@@ -139,6 +128,22 @@ func plan(profile,fixtures=[]):
 		reserve(fixture.point,fixture.radius+0.25)
 	if profile.has("spawn"):
 		reserve(Vector2(profile.spawn.x,profile.spawn.z),2.2)
+
+func plan(profile,fixtures=[]):
+	sites.clear()
+	zones.clear()
+	exclusions.clear()
+	counts = [0,0,0,0]
+	grid.clear()
+	var cfg = profile.get("vegetation",{})
+	bounds = Rect2(Vector2.ZERO,profile.size)
+	density = clampf(cfg.get("density",1.0),0,2)
+	conifers = clampf(cfg.get("conifers",0.33),0,1)
+	dryness = clampf(cfg.get("dryness",0.35),0,1)
+	tint = Color(cfg.get("tint","ffffff"))
+	rng.seed = int(profile.seed)^691927
+	if density==0: return
+	index_map(profile,fixtures)
 	# Large plants get first choice. A jittered grid bounds the work and
 	# avoids repeated random trials on a fully occupied lot.
 	for pass_id in 2:

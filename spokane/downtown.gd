@@ -15,6 +15,7 @@ var model = preload("human.gd").new()
 var facade = preload("facades.gd").new()
 var decor = preload("streetscape.gd").new()
 var vegetation = preload("vegetation.gd").new()
+var remnants = preload("remnants.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
 # Custom shaders read vertex colors directly. Match StandardMaterial3D's
@@ -139,6 +140,7 @@ func _ready():
 	decor.roads(self)
 	buildings()
 	vegetation.build(self)
+	remnants.build(self)
 	apply_weathering(profile.get("degradation",0.55))
 	add_child(player)
 	player.position = START
