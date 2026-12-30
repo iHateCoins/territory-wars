@@ -56,6 +56,7 @@ func paint_atlas():
 func update_map():
 	if owners!=city.owners:
 		owners = city.owners.duplicate()
+		city.ink.refresh(city)
 		ink.queue_redraw()
 		atlas.render_target_update_mode = SubViewport.UPDATE_ONCE
 		refreshes += 1

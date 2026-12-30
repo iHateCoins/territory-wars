@@ -16,6 +16,7 @@ var facade = preload("facades.gd").new()
 var decor = preload("streetscape.gd").new()
 var vegetation = preload("vegetation.gd").new()
 var remnants = preload("remnants.gd").new()
+var ink = preload("street_ink.gd").new()
 var occlusion = preload("occlusion.gd").new()
 var buildings_mat := ShaderMaterial.new()
 # Custom shaders read vertex colors directly. Match StandardMaterial3D's
@@ -124,6 +125,7 @@ func buildings():
 
 # Surface wear is visual only. A separate RNG keeps simulation and planting stable.
 func apply_weathering(value):
+	ink.material.set_shader_parameter("degradation",clampf(value,0,1))
 	var rng = RandomNumberGenerator.new()
 	rng.seed = profile.seed ^ 52017
 	var offset = Vector2(rng.randf_range(0,120),rng.randf_range(0,120))
@@ -143,6 +145,7 @@ func _ready():
 	buildings()
 	vegetation.build(self)
 	remnants.build(self)
+	ink.build(self)
 	apply_weathering(profile.get("degradation",0.55))
 	add_child(player)
 	player.position = START

@@ -115,6 +115,7 @@ func elevation(w,id,a,b,outward,info,j):
 			var door = ground and k==entrance
 			# Leave solid service bays between storefronts.
 			if concrete and ground and not door and abs(k-entrance)>1 and (k+salt)%4==0:
+				w.ink.wall(id,a+axis*pitch*(k+0.5),axis,outward,pitch)
 				continue
 			var tile = [0,1,1 if tower else 0,0][info.style]
 			if ground:
