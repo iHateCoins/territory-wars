@@ -47,52 +47,23 @@ func route(poly, inset):
 func closest(path,pos):
 	return path.get_closest_offset(pos)
 
-# Bake small colored cuboids into one shared mesh per paint scheme.
-func box(st,center,size,color):
-	var a = center-size*0.5
-	var b = center+size*0.5
-	var corners := []
-	for i in 8:
-		corners.append(Vector3(b.x if i&1 else a.x,b.y if i&2 else a.y,b.z if i&4 else a.z))
-	# Clockwise faces viewed from outside, with a hard edge at each corner.
-	for face in [[0,1,3,2],[4,6,7,5],[0,2,6,4],[1,5,7,3],[0,4,5,1],[2,3,7,6]]:
-		var origin = corners[face[0]]
-		st.set_normal((corners[face[2]]-origin).cross(corners[face[1]]-origin).normalized())
-		st.set_color(color)
-		for idx in [0,1,2,0,2,3]:
-			st.add_vertex(corners[face[idx]])
-
 const Human = preload("human.gd")
+const Coach = preload("motorworks.gd")
+const Vehicle = preload("vehicle.gd")
 
-func car_mesh(paint):
-	var key = paint.to_html()
+func car_mesh(paint,model=0):
+	var key = str("car/",model,"/",paint.to_html())
 	if not models.has(key):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var dark = Color("17212d")
-		box(st,Vector3(0,0.65,0),Vector3(1.88,0.81,4.35),paint)
-		box(st,Vector3(0,1.16,0.12),Vector3(1.65,0.47,2.55),Color("243849"))
-		box(st,Vector3(0,1.43,0.2),Vector3(1.48,0.12,1.52),paint.lightened(0.15))
-		for side in [-1,1]:
-			for end in [-1,1]:
-				box(st,Vector3(side*0.92,0.37,end*1.38),Vector3(0.23,0.65,0.73),dark)
-				box(st,Vector3(side*0.61,0.89,end*2.1),Vector3(0.51,0.37,0.22),Color("fff5bc") if end<0 else Color("fa3836"))
-		var mesh = st.commit()
-		var mat := StandardMaterial3D.new()
-		mat.roughness = 0.37
-		mat.vertex_color_is_srgb = true
-		mat.vertex_color_use_as_albedo = true
-		mesh.surface_set_material(0,mat)
-		models[key] = mesh
+		models[key] = Coach.new().build(model,paint)
 	return models[key]
 
-func appearance(car,paint,member=false):
+func appearance(car,paint,member=false,model=0):
 	if not car:
 		var person = Human.new()
 		person.dress(models,paint,member,walkers.size())
 		return person
-	var view := MeshInstance3D.new()
-	view.mesh = car_mesh(paint)
+	var view = Vehicle.new()
+	view.setup(car_mesh(paint,model),model)
 	return view
 
 func make_car(path,offset,index,parked):
@@ -100,7 +71,10 @@ func make_car(path,offset,index,parked):
 	body.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	body.collision_layer = 2
 	body.collision_mask = 3
-	body.add_child(appearance(true,Color(PAINT[index%PAINT.size()])))
+	# Stable visual variety without consuming simulation random numbers.
+	var model = [0,1,0,2,3,0,1,2,0,3,2][cars.size()%11]
+	var view = appearance(true,Color(PAINT[index%PAINT.size()]),false,model)
+	body.add_child(view)
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
 	shape.shape.size = Vector3(1.94,1.55,4.36)
@@ -111,7 +85,8 @@ func make_car(path,offset,index,parked):
 	var forward = path.sample_baked(fposmod(offset+1,path.get_baked_length()))-body.position
 	body.rotation.y = atan2(-forward.x,-forward.z)
 	body.set_meta("vehicle",cars.size())
-	cars.append({"motion":Vector3.ZERO,"spin":0.0,"sliding":false,"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
+	view.previous = body.transform
+	cars.append({"view":view,"motion":Vector3.ZERO,"spin":0.0,"sliding":false,"body":body,"path":path,"offset":offset,"parked":parked,"pace":rng.randf_range(6,10),"home":body.transform})
 
 func populate(city):
 	world = city
@@ -197,6 +172,9 @@ func reset():
 	exit_time = 0.0
 	if riding!=null:
 		riding.body.transform = riding.home
+		riding.view.previous = riding.home
+		riding.view.moving = false
+		riding.view.update_motion(riding.home,1.0,true,0,false)
 		riding.motion = Vector3.ZERO
 		riding.spin = 0.0
 		riding.sliding = false
@@ -321,6 +299,11 @@ func traffic(delta):
 func tick(delta,x,z):
 	remaining -= delta
 	traffic(delta)
+	for car in cars:
+		if car==riding: continue
+		if car.parked and not car.sliding and car.view.previous==car.body.transform and not car.view.moving and not car.view.braking and car.view.steering==0:
+			continue
+		car.view.update_motion(car.body.transform,delta,false,0,false,not car.parked)
 	var nearest = null
 	var distance = 5.6
 	crowd_frame = (crowd_frame+1)%6
@@ -370,7 +353,10 @@ func tick(delta,x,z):
 		return "Recovering"
 	var prompt = ""
 	if riding!=null:
-		drive(delta,x,-z,Input.is_key_pressed(KEY_SPACE))
+		var brake = Input.is_key_pressed(KEY_SPACE)
+		var slowing = riding.motion.dot(-riding.body.basis.z)*z>0.1
+		drive(delta,x,-z,brake)
+		riding.view.update_motion(riding.body.transform,delta,true,x,brake or slowing)
 		if request==KEY_E:
 			exit_car()
 	else:

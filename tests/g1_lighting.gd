@@ -36,18 +36,15 @@ func check():
 	assert(casters == 2)
 	for paint in [Color.WHITE,Color.BLACK]:
 		var mesh = city.life.car_mesh(paint)
-		assert(mesh.surface_get_material(0).shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL)
+		assert(mesh.surface_get_material(0).shader==preload("res://spokane/motor.gdshader"))
 		var arrays = mesh.surface_get_arrays(0)
 		var vertices = arrays[Mesh.ARRAY_VERTEX]
 		var normals = arrays[Mesh.ARRAY_NORMAL]
-		assert(vertices.size() == normals.size())
-		for i in range(0,vertices.size(),36):
-			var center = Vector3.ZERO
-			for j in 36:
-				center += vertices[i+j]/36.0
-			for j in range(i,i+36,3):
-				var n = (vertices[j+2]-vertices[j]).cross(vertices[j+1]-vertices[j]).normalized()
-				assert(n.dot(vertices[j]-center) > 0)
-				assert(n.dot(normals[j]) > 0.999)
+		var indices = arrays[Mesh.ARRAY_INDEX]
+		assert(vertices.size()==normals.size())
+		for i in range(0,indices.size(),3):
+			var j = indices[i]
+			var n = (vertices[indices[i+2]]-vertices[j]).cross(vertices[indices[i+1]]-vertices[j]).normalized()
+			assert(n.dot(normals[j]) > 0.999)
 	print("G1 PASS ", RenderingServer.get_current_rendering_method())
 	quit()
