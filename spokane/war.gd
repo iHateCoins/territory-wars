@@ -18,6 +18,7 @@ var roster := []
 var squad := []
 var rivals := []
 var fallen := []
+var gunfire = preload("gunfire.gd").new()
 var shots := []
 var flashes := []
 var hp := 100.0
@@ -35,6 +36,7 @@ var write_in := 0.0
 var refresh_in := 0.0
 
 func setup(world):
+	world.add_child(gunfire)
 	city = world
 	life = city.life
 	life.pop.war = self
@@ -427,7 +429,13 @@ func launch(origin,direction,power,color,team,personal=false,shooter=null):
 		city.model.fire(direction)
 	elif shooter!=null:
 		shooter.body.fire(direction)
-	flashes.append([origin+direction.normalized()*0.95,color,0.065])
+	if origin.distance_squared_to(city.player.position)<=14400.0:
+		var dir = direction.normalized()
+		var actor = city.model if personal else (shooter.body if shooter!=null else null)
+		var muzzle = origin+Vector3.UP*1.5+dir*0.84
+		if actor!=null:
+			muzzle = actor.muzzle_position()
+		gunfire.emit_shot(muzzle,dir,personal)
 	shots.append({"pos":origin,"dir":direction.normalized(),"speed":46.0,"time":1.55,
 		"damage":power,"color":color,"team":team,"personal":personal,"shooter":shooter})
 
@@ -541,6 +549,7 @@ func reset_player():
 	hp = 100
 
 func tick(delta,firing):
+	gunfire.advance(delta)
 	for flash in flashes.duplicate():
 		flash[2] -= delta
 		if flash[2]<=0:
@@ -557,6 +566,7 @@ func tick(delta,firing):
 		fronts.reindex()
 		refresh_in = 0.08
 	advance_shots(delta)
+	gunfire.trace(shots,city.player.position)
 	if hp<=0:
 		if ground:
 			start.ledger.drop(start.wallet)
@@ -705,11 +715,3 @@ func _draw():
 		for j in 5:
 			var dir = Vector2.RIGHT.rotated(j*TAU/5.0)
 			draw_line(p,p+dir*distance,flash[1],1.6,true)
-	for shot in shots:
-		var tip = shot.pos+Vector3.UP*1.3
-		var point = cam.unproject_position(tip)
-		var tail = cam.unproject_position(tip-shot.dir*1.1)
-		draw_line(tail,point,Color(shot.color,0.35),4,true)
-		draw_line(tail,point,shot.color,1.7,true)
-		draw_circle(point,2,Color.WHITE)
-

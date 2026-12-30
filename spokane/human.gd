@@ -55,6 +55,11 @@ func fire(direction):
 	alert = 1.15
 	ready_weight = 1.0
 
+# Match the front face of the slide in Tailor, even on the first NPC shot.
+func muzzle_position():
+	pose(0.0,Vector3.ZERO)
+	return global_transform*rig.get_bone_global_pose(15)*Vector3(0,0.103,-0.27)
+
 func advance(dt,point,distance_sq):
 	if not visible or distance_sq>14400.0:
 		last = Vector3.INF
@@ -133,8 +138,8 @@ func pose(dt,velocity,crouch=0.0):
 			rig.set_bone_pose_rotation(arm+1,Quaternion(X,0.27+0.85*run))
 	if armed:
 		var grip = Vector3(0.114,1.232,-0.37).lerp(Pattern.REST[15],ready_weight)
-		grip += Vector3(0,kick*0.066,-0.001+kick*0.062)
-		var pitch = lerpf(-0.61,-lean,ready_weight)+kick*0.235
+		grip += Vector3(0,kick*0.092,-0.001+kick*0.091)
+		var pitch = lerpf(-0.61,-lean,ready_weight)+kick*0.345
 		rig.set_bone_pose_position(15,grip-Pattern.REST[1])
 		rig.set_bone_pose_rotation(15,Quaternion(X,pitch))
 		for side in 2:
@@ -143,7 +148,7 @@ func pose(dt,velocity,crouch=0.0):
 			var wrist = grip+Vector3(s*0.045,-0.025,0.071 if side else 0.019)
 			var lower = solve(arm,wrist-Pattern.REST[arm],Vector3(s*0.79,-1,0.3),0.32,0.28)
 			rig.set_bone_pose_rotation(arm+2,lower.inverse()*Quaternion(X,1.4+pitch))
-	kick = maxf(0,kick-dt*6.4)
+	kick = maxf(0,kick-dt*5.6)
 
 # Map the existing six rigid bodies to the same skinned surface. Keep the
 # secondary joints slightly bent and hide the pistol while incapacitated.
