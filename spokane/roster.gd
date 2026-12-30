@@ -86,7 +86,7 @@ func open():
 	refresh()
 
 func refresh():
-	summary.text = "%s   /   %s     •     %d reputation     •     %d blocks" % [city.GANGS[org.team],org.rank_name(),org.war.respect,city.owners.count(org.team)]
+	summary.text = "%s   /   %s     •     %.1f reputation     •     %d blocks" % [city.GANGS[org.team],org.rank_name(),org.war.respect,city.owners.count(org.team)]
 	summary.add_theme_color_override("font_color",city.COLORS[org.team])
 	gang.clear()
 	for g in city.GANGS.size():
@@ -110,7 +110,7 @@ func cancel_confirmation():
 		names.append(npc.title)
 	var status = org.reason(city.district)
 	if org.team==0:
-		guide.text = "Independence    •    %d reputation    •    %d/2 followers    %s\n%s" % [org.war.respect,group.size(),", ".join(names),status if status!="" else "Name your gang to claim only block #%d." % (city.district+1)]
+		guide.text = "Independence    •    %.1f reputation    •    %d/2 followers    %s\n%s" % [org.war.respect,group.size(),", ".join(names),status if status!="" else "Name your gang to claim only block #%d." % (city.district+1)]
 	else:
 		guide.text = "You lead "+city.GANGS[org.team]+". Use M to find your borders."
 
@@ -165,9 +165,9 @@ func show_member(index):
 		profile.text = "You   /   "+org.rank_name()+"\n\n"
 		if city.war.ground:
 			profile.text += finances(city.war.start.wallet)+"\nDeliveries, service and trust improve promotion odds.\n\n"
-		profile.text += "Reputation per action\nEnemy kill   +%d\nRival / neutral capture on site   +%d / +%d\nCivilian or ally hit / kill   %d / %d\n" % [org.ENEMY_KILL_REP,org.RIVAL_CAPTURE_REP,org.NEUTRAL_CAPTURE_REP,org.HARM_REP,org.KILL_PENALTY]
+		profile.text += "Reputation per action\nEnemy hit / kill   +%d / +%d\nRival / neutral capture on site   +%d / +%d\nCivilian or ally hit / kill   %d / %d\n" % [org.HIT_REP,org.KILL_REP,org.RIVAL_CAPTURE_REP,org.NEUTRAL_CAPTURE_REP,-org.HIT_REP,org.KILL_PENALTY]
 		if city.war.ground:
-			profile.text += "Good delivered   +%d\n" % org.GOOD_REP
+			profile.text += "Cash delivered   +%.1f per $10\n" % org.REP_PER_TEN
 		profile.text += "\n"
 		if org.team==0:
 			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
@@ -176,7 +176,7 @@ func show_member(index):
 		return
 	var npc = shown[index]
 	profile.text = "%s   /   %s\n%s   •   Home #%d\nAssigned #%d   •   Now %s\n\nLeadership    %d\nAmbition    %d\nGang loyalty    %d\nTrust in you    %d/3\nWins together    %d\n\nFriend    %s\n" % [npc.title,org.RANK[npc.rank],npc.role.capitalize(),npc.home_id+1,npc.block+1,city.war.deployment.location_name(npc),npc.leadership,npc.ambition,npc.loyalty,npc.trust,npc.wins,npc.friend]
-	profile.text += "Reputation    %d\nFire discipline    %s\n" % [npc.get("reputation",0),"Reckless" if npc.get("reckless",false) else "Cautious"]
+	profile.text += "Reputation    %.1f\nFire discipline    %s\n" % [npc.get("reputation",0),"Reckless" if npc.get("reckless",false) else "Cautious"]
 	if city.war.ground:
 		var start = city.war.start
 		var duty = city.war.deployment.bases.get(start.guards[npc.title],"Post")+" guard" if start.guards.has(npc.title) else npc.role.capitalize()

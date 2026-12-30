@@ -335,10 +335,12 @@ Friendly fire is live. Rounds can injure or kill your own crew, and
 allied gunfire can hit you. NPCs still aim at enemies.
 Vehicles and buildings provide cover. Pedestrians intercept player, crew
 and rival shots alike. Even a fatal hit stops the round.
-Reputation follows the person responsible. Each unit sold to a customer
-earns 1 point. Cash handoffs do not count again. An enemy kill earns 5.
-A nonfatal shot to a civilian or ally costs 1. A fatal hit costs 5 instead,
-with earlier hits scored separately. The same kill values apply when driving.
+Reputation follows the person responsible. Each successful cash handoff
+earns the sender 0.5 points per $10 of gross receipts. Selling goods and
+picking up receipts earn no points. Delivering $150 earns 7.5 points.
+A nonfatal enemy shot earns 1 point and a killing shot earns 3 instead.
+A civilian or ally hit costs 1 point and a fatal hit costs 3 instead.
+Earlier hits count separately. The same kill values apply when driving.
 When a block changes hands, members of the winning gang inside it earn
 25 for rival territory or 5 for neutral land. Ordering from elsewhere,
 leaving before the takeover or holding an existing block earns no capture points.

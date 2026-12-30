@@ -95,6 +95,7 @@ func run():
 	far.body.position = pos+Vector3.LEFT*12
 	war.fronts.reindex()
 	var reputation = war.respect
+	verify(reputation==2,"Two nonfatal enemy hits earn two points")
 	var losses = pop.civilian_losses
 	var health = war.hp
 	scene.aim = Vector3.LEFT
@@ -129,15 +130,15 @@ func run():
 	war.launch(far.body.position,Vector3.RIGHT,12,Color.WHITE,far.team,false,far)
 	war.advance_shots(0.3)
 	verify(near.team==far.team and near.hp==28 and far.hp==40 and ally.hp==40,"Same-gang NPC blocks friendly shot")
-	verify(war.respect==reputation-2 and ally.reputation==-2 and far.reputation==-1 and near.reputation==-6,"Each shooter owns their penalties")
+	verify(war.respect==reputation-2 and ally.reputation==-2 and far.reputation==-1 and near.reputation==-3,"Each shooter owns their penalties")
 	ally.hp = 20
 	war.shoot()
 	war.advance_shots(0.3)
-	verify(war.respect==reputation-7,"Fatal ally shot costs five only")
+	verify(war.respect==reputation-5,"Fatal ally shot costs three only")
 	near.hp = 20
 	war.fronts.reindex()
 	war.shoot()
 	war.advance_shots(0.3)
-	verify(war.respect==reputation-2,"Enemy kill earns five")
+	verify(war.respect==reputation-2,"Enemy kill earns three")
 	quit(1 if failed else 0)
 

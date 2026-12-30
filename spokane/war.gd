@@ -30,7 +30,7 @@ var projects = preload("sites.gd").new()
 var influence = preload("influence.gd").new()
 var deployment = preload("deployment.gd").new()
 var fronts = preload("fronts.gd").new()
-var respect := 0
+var respect := 0.0
 var recruit := false
 var save_path := SAVE
 var save_error := false
@@ -240,7 +240,7 @@ func restore():
 	for i in city.owners.size():
 		city.owners[i] = int(data.owners[i])
 	life.pop.unpack(data.get("population",{}))
-	respect = int(data.respect)
+	respect = float(data.respect)
 	org.unpack(data.get("org",{}))
 	fallen = data.fallen
 	for npc in roster:
@@ -457,7 +457,7 @@ func damage(victim,power,impulse,source=null):
 	if source!=null and (source.get("personal",false) or source.get("shooter")!=null):
 		var health = hp if victim==null else victim.hp
 		var team = org.team if victim==null else victim.team
-		if health>0 and power>0:
+		if health>0 and power>0 and (not source.get("ram",false) or power>=health):
 			org.score_hit(source.get("shooter"),source.team==team,power>=health)
 	if victim==null:
 		hp = maxf(0,hp-power)
@@ -667,7 +667,7 @@ func status():
 	caption(Vector2(right+13,40),city.GANGS[org.team].to_upper(),accent,16,width-92)
 	caption(Vector2(right+width-72,40),"%02d / %d" % [city.owners.count(org.team),city.blocks.size()],Color.WHITE,15)
 	caption(Vector2(right+13,64),org.rank_name().to_upper(),muted,12)
-	caption(Vector2(right+width-98,64),"REP   %03d" % respect,gold,15)
+	caption(Vector2(right+width-110,64),"REP  %.1f" % respect,gold,15)
 	var work = projects.active(org.team)
 	if work>=0:
 		var remaining = projects.sites[work].left

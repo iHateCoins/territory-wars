@@ -1,11 +1,11 @@
 extends Node
 
-const GOOD_REP = 1
-const ENEMY_KILL_REP = 5
+const REP_PER_TEN = 0.5
+const HIT_REP = 1
+const KILL_REP = 3
 const RIVAL_CAPTURE_REP = 25
 const NEUTRAL_CAPTURE_REP = 5
-const HARM_REP = -1
-const KILL_PENALTY = -5
+const KILL_PENALTY = -KILL_REP
 const RANK = ["Recruit","Soldier","Lieutenant","Captain","Boss"]
 const SPLINTERS = ["Railyard","North Bank","Cinder"]
 var war
@@ -50,13 +50,11 @@ func award(actor,points):
 	war.dirty = true
 
 func score_hit(actor,friendly,fatal):
-	if friendly:
-		award(actor,KILL_PENALTY if fatal else HARM_REP)
-	elif fatal:
-		award(actor,ENEMY_KILL_REP)
+	var points = KILL_REP if fatal else HIT_REP
+	award(actor,-points if friendly else points)
 
 func start_reputation(npc):
-	npc.reputation = 0
+	npc.reputation = 0.0
 	npc.reckless = npc.title.hash()%100<RECKLESS_PERCENT
 	npc.erase("sidestep")
 
@@ -354,7 +352,7 @@ func unpack(data):
 			npc.rank = 0
 			continue
 		var saved = data.people[npc.title]
-		npc.reputation = int(saved.get("reputation",0))
+		npc.reputation = float(saved.get("reputation",0))
 		npc.reckless = saved.get("reckless",npc.title.hash()%100<RECKLESS_PERCENT)
 		npc.leadership = int(saved.get("leadership",npc.leadership))
 		npc.ambition = int(saved.get("ambition",npc.ambition))

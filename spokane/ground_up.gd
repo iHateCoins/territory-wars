@@ -309,8 +309,7 @@ func district(i):
 		blocks[i] = {"gross":0,"buyers":{}}
 	return blocks[i]
 
-func sell(person,bag,seller=null):
-	war.org.award(seller,war.org.GOOD_REP)
+func sell(person,bag):
 	var row = ledger.book(city.gang(person.block))
 	row.gross += PRICE
 	row.sales += PRICE
@@ -328,22 +327,28 @@ func sell(person,bag,seller=null):
 func drops(b):
 	return int(b.get("drops",1)) if b.batches[1]>0 else 0
 
-func take_drop(bag,target,origin):
+# Pay the sender once, using the same gross receipts as the commission.
+func pay_delivery(bag,sender,gross,rank):
+	var pay = roundi(gross*[0.12,0.10,0.08,0.07][rank])
+	Payroll.pay(bag,pay,rank)
+	war.org.award(sender,gross/1000.0*war.org.REP_PER_TEN)
+	return pay
+
+func take_drop(bag,target,origin,sender):
 	if bag.cash<=0 or drops(target)>=DROP_LIMIT:
 		return 0
-	var pay = roundi(bag.cash*0.12)
 	target.drops = drops(target)+1
 	target.last_drop = elapsed
 	if target.batches[1]==0:
 		target.origin = origin
 	target.batches[1] += bag.cash
-	Payroll.pay(bag,pay,0)
+	var pay = pay_delivery(bag,sender,bag.cash,0)
 	bag.cash = 0
 	war.dirty = true
 	return pay
 
-func deliver(bag,soldier):
-	return take_drop(bag,funds(soldier),bag.get("origin",soldier.block))
+func deliver(bag,soldier,sender):
+	return take_drop(bag,funds(soldier),bag.get("origin",soldier.block),sender)
 
 func nearest_member(team,rank,p,limit,exclude=null,source=-1):
 	var best = null
@@ -384,7 +389,7 @@ func interact():
 		hint = "[B]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
 		if request:
 			returning = false
-			var paid = deliver(wallet,soldier)
+			var paid = deliver(wallet,soldier,null)
 			war.life.say("Cash delivered   •   You earned $%.2f" % (paid/100.0))
 		return
 	if wallet.cash>0 and returning and soldier!=null:
@@ -396,7 +401,7 @@ func interact():
 			hint = "[B]  Sell one unit   ·   $10"
 			if request:
 				sell(buyer,wallet)
-				war.life.say("Sold 1 unit   •   $10 to deliver   •   +%d REP" % war.org.GOOD_REP)
+				war.life.say("Sold 1 unit   •   $10 to deliver")
 			return
 	if wallet.cash>0 and (wallet.goods==0 or soldier==null or region(g,i)!=region(g,wallet.origin)):
 		if soldier!=null:
@@ -537,7 +542,7 @@ func route_cash(g,b,p,origin,actor=null):
 		if rank==1 and target.batches[2]==0:
 			target.origin = b.get("origin",origin)
 		target.batches[rank+1] += gross
-	Payroll.pay(b,roundi(gross*[0,0.10,0.08,0.07][rank]),rank)
+	pay_delivery(b,actor,gross,rank)
 	b.batches[rank] = 0
 	if rank==1:
 		Payroll.clear_drops(b)
@@ -594,9 +599,9 @@ func officer_action(g,p):
 			hint = "[B]  Take receipts from "+n.title
 			if request:
 				if rank==1:
-					take_drop(b,wallet,b.get("origin",n.block))
+					take_drop(b,wallet,b.get("origin",n.block),n)
 				else:
-					Payroll.pay(b,roundi(amount*[0,0.12,0.10,0.08][rank]),rank-1)
+					pay_delivery(b,n,amount,rank-1)
 					b.batches[rank-1] = 0
 					if rank==2:
 						Payroll.clear_drops(b)
@@ -665,7 +670,7 @@ func work():
 							break
 			if buyer!=null:
 				if close_to(p,buyer.body.position):
-					sell(buyer,b,n)
+					sell(buyer,b)
 				else:
 					n.errand = buyer.body.position
 					continue
@@ -673,7 +678,7 @@ func work():
 			var collector = nearest_member(g,1,p,INF,n,b.get("origin",n.block))
 			if collector!=null:
 				if close_to(p,collector.body.position):
-					deliver(b,collector)
+					deliver(b,collector,n)
 				else:
 					n.errand = collector.body.position
 		if not n.has("errand") and p.distance_to(n.path.sample_baked(n.offset))>4:

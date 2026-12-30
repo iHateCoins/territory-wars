@@ -230,10 +230,12 @@ func soldier_batches():
 			check(s.wallet.get("turn_in",false),"V selects early delivery")
 			key(KEY_V)
 			check(not s.wallet.turn_in,"V resumes collection")
+	check(w.respect==0 and recruit.reputation==7.5,"$150 delivered by Recruit, no pickup bonus")
 	check(s.drops(s.wallet)==10 and s.wallet.batches[1]==15000 and sale.earned==1800,"Ten variable-size drop-offs")
 	sale.cash = 1000
 	ledger.book(0).gross += sale.cash
 	s.officer_action(0,lt.body.position)
+	check(w.respect==7.5 and lt.reputation==0,"$150 turn-in credits only the Soldier")
 	check(sale.cash==1000 and s.drops(s.wallet)==0 and s.wallet.earned==1500 and ledger.discrepancy(s)==0,"Full load goes to Lieutenant once")
 	s.officer_action(0,recruit.body.position)
 	sale.cash = 1000
@@ -247,10 +249,10 @@ func soldier_batches():
 		if i>0:
 			sale.cash = 1000
 			ledger.book(0).gross += sale.cash
-		s.deliver(sale,soldier)
+		s.deliver(sale,soldier,recruit)
 	sale.cash = 1000
 	ledger.book(0).gross += sale.cash
-	check(s.deliver(sale,soldier)==0 and sale.cash==1000 and s.drops(bag)==10,"NPC accepts ten and refuses overflow")
+	check(s.deliver(sale,soldier,recruit)==0 and sale.cash==1000 and s.drops(bag)==10,"NPC accepts ten and refuses overflow")
 	w.save_state()
 	var name_key = soldier.title
 	c.free()
