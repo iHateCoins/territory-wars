@@ -60,10 +60,13 @@ func run():
 	verify(war.border(14) and not war.border(13),"Adjacent expansion")
 	world.district = 14
 	world.player.position = Vector3(534,0,379)
-	ai.player_push()
+	ai.tick(0.01)
 	verify(ai.battles.is_empty(),"Road is neutral")
 	world.player.position = Vector3(533,0,378)
-	ai.player_push()
+	ai.tick(0.01)
+	verify(ai.battles.is_empty(),"Entry alone does not start a battle")
+	war.org.player_rank = 4
+	ai.target_order(14,true)
 	var f = ai.battles[14]
 	var attackers = f.units.filter(func(n): return n.role=="assault")
 	var guards = f.units.filter(func(n): return n.role=="defend")
@@ -130,7 +133,8 @@ func run():
 	world.district = 16
 	war.roster[0].body.position = world.START
 	ai.provoke(war.roster[0])
-	ai.player_push()
+	war.org.player_rank = 4
+	ai.target_order(16,true)
 	withdraw_enemies(ai.battles[16])
 	ai.update_front(ai.battles[16],30.0)
 	verify(world.gang(16)==0,"Last-block recovery")

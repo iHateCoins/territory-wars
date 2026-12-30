@@ -1,6 +1,7 @@
 extends Node
 
 # Tune the pressure and pacing here. All clocks use unpaused simulation seconds.
+const TARGET_FEE = 50000 # HQ cents per new Ground Up assault
 const STABILITY_MIN = 55
 const MIN_STRENGTH = 5
 const PLAN_INTERVAL = 18.0
@@ -101,11 +102,22 @@ func stability(team):
 	var command = 20 if team==war.org.team and team!=0 else (list[0].leadership*0.25 if list[0].rank==4 else 0)
 	return clampi(roundi(20+loyalty/list.size()*0.7+command-losses.get(team,0.0)),0,100)
 
+func command_issue(g,player_led):
+	if player_led:
+		if g!=war.org.team or war.org.player_rank!=4:
+			return "Only the Boss can target blocks"
+	else:
+		if g==war.org.team and war.org.player_rank==4:
+			return "Awaiting your orders"
+		if not war.roster.any(func(n):return n.team==g and n.rank==4 and standing(n)):
+			return "No active Boss"
+	if war.ground and war.start.treasury.get(g,0)<TARGET_FEE:
+		return "Insufficient HQ funds"
+	return ""
+
 func eligible(g):
-	if war.ground and war.start.treasury.get(g,0)<25000 and city.owners.count(g)>1 and war.start.factories.values().any(func(f):return f.team==g):
+	if command_issue(g,false)!="":
 		return false
-	if g==war.org.team and g!=0:
-		return false # The player commands their independent gang's offensives.
 	if rest.get(g,0.0)>0 or stability(g)<STABILITY_MIN:
 		return false
 	var ready = 0
@@ -138,7 +150,9 @@ func nearby(team,source,goal,defending=false):
 	for n in list:
 		if n.block==source and defending:
 			eligible_units.append(n)
-		elif war.ground and war.start.protected_post(n):
+		elif not defending and (n.rank not in [0,1] or (war.ground and war.start.guards.has(n.title))):
+			continue
+		elif defending and war.ground and war.start.protected_post(n):
 			continue
 		elif counts.get(n.block,0)>war.deployment.minimum(n.block) and inside(n.body.position,n.block):
 			eligible_units.append(n)
@@ -228,7 +242,7 @@ func reinforce(f):
 		if war.ground and team==f.attack:
 			reserve = maxi(reserve,2)
 		if f.owner==war.start.NEUTRAL:
-			reserve = 1
+			reserve = 2
 		if team==f.owner:
 			reserve = maxi(reserve,war.deployment.minimum(f.block))
 		for n in f.units:
@@ -252,30 +266,73 @@ func reinforce(f):
 			assign(f,n)
 			reserve -= 1
 
-func reclaim(i):
-	# A displaced player can establish a new foothold without a staging block.
-	var f = {"attack":war.org.team,"owner":city.gang(i),"block":i,"source":-1,
-		"gate":city.player.position,"units":[],"held":0.0,"elapsed":0.0,"entered":false,
-		"assist":0.0,"involved":true,"away":0.0}
-	battles[i] = f
-	reinforce(f)
-	war.org.record("Your crew is trying to reclaim #%d." % (i+1))
-	war.dirty = true
+# The map previews the same checks that commit an order. Pick the border
+# with the most available fighters, independent of the Boss's position.
+func target_order(i,commit=false):
+	var team = war.org.team
+	if battles.has(i):
+		return "Already contested"
+	var issue = command_issue(team,true)
+	if issue!="":
+		return issue
+	if not war.border(i):
+		return "Outside attack range"
+	if city.owners.count(team)==0:
+		if not on_foot() or not inside(city.player.position,i):
+			return "Enter block to reclaim it"
+		return start(-1,i,true) if commit else ""
+	var src = -1
+	var best = 0
+	for j in city.CITY.blocks[i].adj:
+		if city.gang(j)!=team or battles.has(j) or war.projects.building(j):
+			continue
+		var count = nearby(team,j,links[Vector2i(j,i)]).size()
+		if count>best:
+			best = count
+			src = j
+	if src<0:
+		return "No spare recruits or soldiers nearby"
+	return start(src,i,true) if commit else ""
 
 func start(src,i,player_led):
-	if not player_led and war.projects.building(src):
-		return
-	if battles.has(i) or not links.has(Vector2i(src,i)) or city.gang(src)==city.gang(i):
-		return
-	var f = {"attack":city.gang(src),"owner":city.gang(i),"block":i,"source":src,
-		"gate":links[Vector2i(src,i)],"units":[],"held":0.0,"elapsed":0.0,"entered":false,
-		"assist":0.0,"involved":player_led,"away":0.0}
+	var reclaim = src==-1
+	var g = war.org.team if reclaim else city.gang(src)
+	var issue = command_issue(g,player_led)
+	if issue!="":
+		return issue
+	if battles.has(i) or g==city.gang(i):
+		return "Unavailable target"
+	var gate = city.player.position
+	if reclaim:
+		if not player_led or city.owners.count(g)>0 or not on_foot() or not inside(gate,i):
+			return "Cannot reclaim"
+	else:
+		if battles.has(src) or war.projects.building(src) or not links.has(Vector2i(src,i)):
+			return "Unavailable staging block"
+		if war.live_caps and not war.influence.reaches(g,i):
+			return "Outside attack range"
+		gate = links[Vector2i(src,i)]
+		if nearby(g,src,gate).is_empty():
+			return "No spare recruits or soldiers nearby"
+	var owner = city.gang(i)
+	if incidents.has(owner) and incidents[owner].block==i:
+		end_incident(owner)
+	if war.ground:
+		war.start.treasury[g] -= TARGET_FEE
+		war.start.ledger.spent += TARGET_FEE
+	var f = {"attack":g,"owner":owner,"block":i,"source":src,
+		"gate":gate,"units":[],"held":0.0,"elapsed":0.0,"entered":false,
+		"assist":0.0,"involved":reclaim,"away":0.0}
 	battles[i] = f
 	reinforce(f)
-	war.org.record("%s pushed from #%d toward %s on #%d." % [city.GANGS[f.attack],src+1,city.GANGS[f.owner],i+1])
-	if war.org.team in [f.attack,f.owner]:
-		war.life.say("Border fight   •   "+city.GANGS[f.attack]+" → #%d" % (i+1))
+	var order = "%s Boss targeted #%d" % [city.GANGS[g],i+1]
+	if war.ground:
+		order += "   ·   HQ −$%d" % (TARGET_FEE/100)
+	war.org.record(order)
+	if war.org.team in [g,owner]:
+		war.life.say(order)
 	war.dirty = true
+	return ""
 
 func stand_down(n):
 	if n.role not in ["respond","defend","assault"]:
@@ -354,27 +411,6 @@ func update_incidents(delta):
 				n.route = [] if p.distance_to(pos)<14 and war.clear_line(p,pos) else nav.flank(p,pos,float(n.slot%5-2)*2)
 				n.repath = 1.2
 			move_unit(n,delta)
-
-func player_push():
-	var i = territory(city.player.position)
-	if i<0 or not on_foot() or battles.has(i) or not war.border(i):
-		return
-	var team = city.gang(i)
-	if incidents.has(team) and incidents[team].block==i:
-		end_incident(team)
-	if city.owners.count(war.org.team)==0:
-		reclaim(i)
-		return
-	var src = -1
-	var distance = INF
-	for j in city.CITY.blocks[i].adj:
-		if city.gang(j)==war.org.team:
-			var d = links[Vector2i(j,i)].distance_squared_to(city.player.position)
-			if d<distance:
-				distance = d
-				src = j
-	if src>=0:
-		start(src,i,true)
 
 func move_unit(n,delta):
 	if not standing(n) or n.has("sidestep") or n.route.is_empty():
@@ -748,7 +784,6 @@ func tick(delta):
 		if npc.get("safe_in",0.0)>0:
 			npc.safe_in -= delta
 	update_incidents(delta)
-	player_push()
 	scan_in -= delta
 	if scan_in<=0:
 		scan_in = 0.15

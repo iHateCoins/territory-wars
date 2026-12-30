@@ -92,15 +92,10 @@ func run():
 	verify(scene.owners==before and war.squad.size()==2 and first.team==3 and second.team==3,"Exactly one block and two original people")
 	verify(org.members(0)[0].rank==4 and org.members(3)[0].rank==3,"Both chains intact")
 	verify(war.border(15) and not war.border(16) and not war.border(14),"Dynamic borders")
-	war.fronts.start(16,15,true)
-	verify(war.fronts.battles[15].owner==0,"Foundry now hostile")
-	scene.player.position = scene.life.walkers[15*6+2].path.sample_baked(40)
-	scene.district = 15
-	for n in war.roster:
-		if n.team!=org.team and (war.fronts.inside(n.body.position,15) or n.role=="defend"):
-			n.body.position = Vector3(521,0,350)
-			n.route = []
-	war.fronts.update_front(war.fronts.battles[15],30.0)
+	verify(war.fronts.target_order(15,true)!="" and war.fronts.battles.is_empty(),"Two founding officers cannot be dispatched")
+	# Simulate a later victory to exercise the post-capture roster and save.
+	war.fronts.battles[15] = {"owner":0,"attack":3,"block":15,"units":[],"entered":true,"involved":true}
+	war.fronts.resolve(war.fronts.battles[15],true)
 	verify(scene.gang(15)==3 and org.members(3).size()==2,"Capture preserves the two founding members without free recruits")
 	war.fronts.alerted = 0
 	war.save_state()

@@ -19,7 +19,9 @@ func _ready():
 	original_owner = gang(target_block)
 	player.position = Vector3(513,0,349.73)
 	zoom = 66
-	if defending:
+	if not defending:
+		war.org.player_rank = 4
+	else:
 		ai.start(RIVAL,HOME,false)
 		started = true
 	war.get_parent().add_child(report)
@@ -44,6 +46,8 @@ func _input(event):
 
 func _physics_process(delta):
 	super(delta)
+	if not started and war.fronts.inside(player.position,RIVAL):
+		started = war.fronts.start(HOME,RIVAL,true)==""
 	refresh -= delta
 	if refresh<=0:
 		refresh = 0.15

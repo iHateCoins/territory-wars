@@ -9,6 +9,7 @@ const SIZE = Vector2(1152,648)
 const VIEW = Rect2(0,66,804,504)
 const MINUS = Rect2(824,255,58,36)
 const PLUS = Rect2(1074,255,58,36)
+const ASSAULT = Rect2(824,299,308,40)
 const LOCK = Rect2(824,298,308,30)
 const PREVIOUS = Rect2(824,371,36,31)
 const NEXT = Rect2(1096,371,36,31)
@@ -253,6 +254,9 @@ func click(pixel,bulk):
 		confirming = false
 		return
 	if not friendly(selected):
+		if ASSAULT.has_point(p):
+			city.war.fronts.target_order(selected,true)
+			refresh()
 		return
 	if city.war.ground and BUILD_BUTTON.has_point(p):
 		if not city.war.start.may_order(selected,true):
@@ -490,8 +494,11 @@ func panel(live,field):
 		label(824,234,"Orders restricted   /   "+w.org.rank_name(),14,GOLD)
 		economy_info(i)
 	else:
-		label(824,257,"NEUTRAL   ·   Hold to claim" if city.gang(i)==w.start.NEUTRAL else "RIVAL TERRITORY",15,tint)
-		label(824,285,"Within reach" if w.border(i) else "Outside attack range",15,MUTED)
+		label(824,249,"NEUTRAL" if city.gang(i)==w.start.NEUTRAL else "RIVAL TERRITORY",15,tint)
+		var reason = w.fronts.target_order(i)
+		var price = "Targeting fee   $%d    ·    HQ   $%.2f" % [w.fronts.TARGET_FEE/100,w.start.treasury.get(w.org.team,0)/100.0] if w.ground else "Dispatch nearby recruits and soldiers"
+		label(824,278,price,14,GOLD)
+		button(ASSAULT,"Order assault on #%d" % (i+1) if reason=="" else reason,reason=="")
 	chart.draw_line(Vector2(824,360),Vector2(1132,360),Color("314553"))
 	var ids = city.geo.by_block[i]
 	button(PREVIOUS,"‹",not ids.is_empty())

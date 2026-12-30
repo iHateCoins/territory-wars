@@ -38,7 +38,7 @@ func check_edges():
 		if ui.border_color(i,live,live)==ui.GOLD:
 			gold.append(i+1)
 	verify(gold==[4,15,24],"Gold matches reachable Spokane blocks")
-	w.fronts.start(15,14,true)
+	w.fronts.start(15,14,false)
 	ui.select(14)
 	var preview = w.influence.forecast(0,15)
 	verify(ui.border_color(14,live,preview)==ui.ALERT and ui.border_color(3,live,live)==ui.GOLD and ui.border_color(23,live,live)==ui.GOLD,"Selected battle stays red between gold neighbors")

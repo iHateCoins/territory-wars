@@ -63,8 +63,11 @@ func run():
 		w.follow(1.0/60)
 	check(a.body.position.distance_to(player.position)<6 and b.body.position.distance_to(player.position)<6,"Crew keeps up with moving player")
 	player.position = sidewalk
-	ai.player_push()
-	check(ai.battles.has(14),"On-foot entry triggers adjacent push")
+	ai.tick(0.01)
+	check(ai.battles.is_empty(),"On-foot entry does not trigger a push")
+	w.org.player_rank = 4
+	ai.target_order(14,true)
+	check(ai.battles.has(14),"Boss orders adjacent push")
 	var victim = w.roster[29]
 	w.damage(victim,100,Vector3.RIGHT)
 	var recruit = w.roster[29]

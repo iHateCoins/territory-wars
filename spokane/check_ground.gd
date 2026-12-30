@@ -93,9 +93,33 @@ func run():
 	pop.enroll()
 	check(w.org.members(0).size()==8 and pop.quotas[next]==0,"Single-block ceiling and neutral recruitment")
 	city.player.position = city.life.paths[next].sample_baked(20)
-	w.fronts.player_push()
+	w.fronts.tick(0.01)
+	var balance = s.treasury[0]
+	ui = city.manpower
+	ui.open()
+	ui.select(next)
+	var click = ui.layout()*ui.ASSAULT.get_center()
+	for rank in 4:
+		w.org.player_rank = rank
+		ui.click(click,false)
+	check(w.fronts.battles.is_empty() and s.treasury[0]==balance,"Entry and lower ranks cannot target")
+	w.org.player_rank = 4
+	check(not w.fronts.eligible(0),"AI cannot order for a player Boss")
+	s.treasury[0] = 49999
+	ui.click(click,false)
+	check(w.fronts.battles.is_empty() and s.treasury[0]==49999,"Cannot overdraw HQ")
+	s.treasury[0] = balance
+	city.player.position = door
+	ui.click(click,false)
+	ui.click(click,false)
+	ui.close()
+	check(s.treasury[0]==balance-50000 and s.wallet.earned==120 and s.ledger.discrepancy(s)==0,"One HQ fee for remote order")
 	check(w.fronts.battles.has(next) and city.gang(next)==s.NEUTRAL,"Claim requires a hold")
 	var battle = w.fronts.battles[next]
+	w.fronts.reinforce(battle)
+	check(not battle.units.is_empty() and battle.units.all(func(n):return n.rank in [0,1] and not s.guards.has(n.title)),"Only unguarded low ranks mobilize")
+	check(s.treasury[0]==balance-50000,"No reinforcement fee")
+	city.player.position = city.life.paths[next].sample_baked(20)
 	w.fronts.update_front(battle,city.hold_seconds)
 	check(city.gang(next)==0 and pop.quotas[next]>0,"Neutral claim unlocks growth")
 	for k in 10:

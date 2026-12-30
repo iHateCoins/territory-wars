@@ -7,7 +7,21 @@ in each treasury. The other 25 blocks are neutral. Every gang has one
 Boss, one Captain, one Lieutenant, two Soldiers and four Recruits.
 You count as a Foundry Recruit. You start with $0, no goods and no
 customers. The NPC Boss remains in charge. F4 toggles a session-only
-command override for playtesting. Use it on the street before opening M.
+command override for staffing and construction. It cannot order assaults.
+
+Boss orders
+Press M as Boss, select a reachable neutral or rival block and choose
+Order assault. The map shows the fee, HQ balance and any reason an order
+is blocked. Crossing a border can draw fire but never starts a takeover.
+When you serve under an NPC Boss, watch for orders and join on foot.
+
+In Ground Up each accepted order costs the attacking HQ $500, including
+neutral claims and NPC orders. Failed assaults are not refunded. Backup
+costs nothing extra. Standard and Influence have no treasury or fee.
+Nearby Recruits and Soldiers leave patrol or deliveries to attack. Guards
+and officers stay at their posts. A staging block must have spare fighters
+within support range. If displaced, a Boss can order recovery from inside
+the target. The isolated border drill still triggers on entry.
 
 M shows HQ crowns and blue F factory markers. Starting buildings consume
 housing immediately. Start on the HQ sidewalk. Follow the gold marker to
@@ -93,8 +107,8 @@ timing can differ from real-time play.
 HQ guard targets start at three, reserving command and three workers,
 and rise toward eight. Officers are retained as the roster grows.
 One-block gangs cannot grow past nine until they expand. Neutral land
-gives no recruits and is not a hostile frontline. Hold an adjacent
-reachable block for 30 seconds on foot to claim it. NPC gangs begin
+gives no recruits and is not a hostile frontline. After an order, hold the
+block for 30 seconds on foot to claim it. NPC gangs begin
 considering expansion after 90 seconds. Use two-building blocks without
 an existing base when breaking away.
 
@@ -267,7 +281,7 @@ intruders are targeted. Walking alongside them on the road does not
 count as joining them. Roads do not stop bullets or end existing fights.
 Hitting a rival can still call three local and two neighboring responders.
 
-Enter an adjacent rival block on foot to start a push. Hold it for 30
+The Boss orders a push on an adjacent rival block. Hold it for 30
 continuous seconds and clear every enemy gang member. The timer waits
 at the limit while enemies remain, including third parties and surviving
 knocked-down defenders. Drive them out or defeat them. If no standing
@@ -364,7 +378,7 @@ Cars and walls provide cover.
 G recruits the nearest eligible friendly patrol at your rank or below.
 Up to two can follow you. A later promotion does not dismiss a follower.
 Aim with the mouse and hold left click to shoot. Vehicles cannot capture.
-Cross the curb on foot to launch a push on an enemy border block.
+Use M as Boss to launch a push on an enemy border block.
 From #17, head east along 1st past #16 into #15 if it is still hostile.
 There is no contest key or automatic 40-second counterattack.
 
