@@ -60,6 +60,11 @@ and orders within their current region, and the Boss has gang-wide access.
 F4 bypasses rank checks only. Costs and security restrictions still apply.
 
 Delivery work
+Soldiers can carry 10 cash drop-offs from the same region. Each B pickup
+counts once regardless of value. V switches between collecting and early
+delivery. At 10 drops the marker directs you to a Lieutenant. NPC Soldiers
+deliver when full or after 20 seconds without another drop-off.
+
 Soldiers collect from Recruits and pay Lieutenants. Lieutenants bring
 regional receipts to the clubhouse or give HQ receipts to Captains.
 Captains collect at clubhouses and deliver to HQ. B performs the nearby

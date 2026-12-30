@@ -4,6 +4,8 @@ extends RefCounted
 const NEUTRAL = 7
 const OPENING = 9
 const CAPACITY = 10
+const DROP_LIMIT = 10
+const COLLECTION_IDLE = 20.0
 const PRICE = 1000 # cents
 const STARTING_CASH = 100000
 var war
@@ -322,21 +324,32 @@ func sell(person,bag):
 	customers[person.title] = elapsed+45
 	war.dirty = true
 
-func deliver(bag,soldier):
+func drops(b):
+	return int(b.get("drops",1)) if b.batches[1]>0 else 0
+
+func take_drop(bag,target,origin):
+	if bag.cash<=0 or drops(target)>=DROP_LIMIT:
+		return 0
 	var pay = roundi(bag.cash*0.12)
-	var target = funds(soldier)
+	target.drops = drops(target)+1
+	target.last_drop = elapsed
 	if target.batches[1]==0:
-		target.origin = bag.get("origin",soldier.block)
+		target.origin = origin
 	target.batches[1] += bag.cash
 	Payroll.pay(bag,pay,0)
 	bag.cash = 0
 	war.dirty = true
 	return pay
 
+func deliver(bag,soldier):
+	return take_drop(bag,funds(soldier),bag.get("origin",soldier.block))
+
 func nearest_member(team,rank,p,limit,exclude=null,source=-1):
 	var best = null
 	for n in workers_by_rank.get(team*10+rank,[]):
 		if n==exclude or n.team!=team or not ready(n) or guards.has(n.title) or city.gang(n.block)!=team:
+			continue
+		if rank==1 and accounts.has(n.title) and drops(accounts[n.title])>=DROP_LIMIT:
 			continue
 		if source>=0 and rank<3 and accounts.has(n.title):
 			var existing = accounts[n.title]
@@ -525,6 +538,8 @@ func route_cash(g,b,p,origin,actor=null):
 		target.batches[rank+1] += gross
 	Payroll.pay(b,roundi(gross*[0,0.10,0.08,0.07][rank]),rank)
 	b.batches[rank] = 0
+	if rank==1:
+		Payroll.clear_drops(b)
 	war.dirty = true
 	return true
 
@@ -546,9 +561,11 @@ func pickup_club(g,b,p,actor=null):
 	return true
 
 func officer_action(g,p):
-	if route_cash(g,wallet,p,war.fronts.territory(p)):
-		return true
 	var rank = war.org.player_rank
+	var origin = war.fronts.territory(p)
+	var collecting = rank==1 and drops(wallet)>0 and drops(wallet)<DROP_LIMIT and not wallet.get("turn_in",false)
+	if not collecting and route_cash(g,wallet,p,origin):
+		return true
 	if not officer_duty:
 		return false
 	if rank==3 and pickup_club(g,wallet,p):
@@ -563,6 +580,8 @@ func officer_action(g,p):
 			var amount = b.cash if rank==1 else b.batches[rank-1]
 			if amount<=0:
 				continue
+			if collecting and region(g,wallet.origin)!=region(g,b.get("origin",n.block)):
+				continue
 			if rank==3 and war.deployment.bases.get(region(g,b.get("origin",n.block)))=="Clubhouse":
 				continue
 			if not close_to(p,n.body.position):
@@ -573,19 +592,21 @@ func officer_action(g,p):
 				continue
 			hint = "[B]  Take receipts from "+n.title
 			if request:
-				Payroll.pay(b,roundi(amount*[0,0.12,0.10,0.08][rank]),rank-1)
 				if rank==1:
-					b.cash = 0
+					take_drop(b,wallet,b.get("origin",n.block))
 				else:
+					Payroll.pay(b,roundi(amount*[0,0.12,0.10,0.08][rank]),rank-1)
 					b.batches[rank-1] = 0
-				wallet.origin = b.get("origin",n.block)
-				wallet.batches[rank] += amount
-				war.dirty = true
+					if rank==2:
+						Payroll.clear_drops(b)
+					wallet.origin = b.get("origin",n.block)
+					wallet.batches[rank] += amount
+					war.dirty = true
 			return true
 		if nearest!=null:
 			marker(nearest.body.position,"Collect from "+nearest.title)
 			return true
-	return false
+	return collecting and route_cash(g,wallet,p,origin)
 
 func walk(n,dt):
 	if not n.has("errand") or not ready(n) or n.has("sidestep") or n.down>0:
@@ -617,6 +638,10 @@ func work():
 		var p = n.body.position
 		var b = funds(n)
 		var g = n.team
+		# Let distributors converge before starting the trip upstream.
+		if drops(b)>0 and drops(b)<DROP_LIMIT and elapsed-b.get("last_drop",-COLLECTION_IDLE)<COLLECTION_IDLE:
+			n.errand = p
+			continue
 		if route_cash(g,b,p,n.block,n):
 			continue
 		if (n.rank==3 or (n.rank==4 and n in workers_by_rank.get(g*10+3,[]))) and pickup_club(g,b,p,n):
@@ -710,10 +735,13 @@ func draw():
 	var mint = Color("54e2ba")
 	war.plate(Vector2(16,84),226,77,mint)
 	war.caption(Vector2(28,105),"YOU   $%.2f      HQ   $%.2f" % [wallet.wealth/100.0,treasury.get(war.org.team,0)/100.0],mint,13)
-	war.caption(Vector2(28,127),"Goods   %d / 10     Carrying   $%.2f" % [wallet.goods,Payroll.carried(wallet)/100.0],Color.WHITE,13)
+	var load_text = "Drops %d/%d" % [drops(wallet),DROP_LIMIT] if drops(wallet)>0 else "Goods %d/10" % wallet.goods
+	war.caption(Vector2(28,127),"%s    Carrying $%.2f" % [load_text,Payroll.carried(wallet)/100.0],Color.WHITE,13)
 	var toggle = ""
 	if wallet.cash:
 		toggle = "    V  Sell" if returning else "    V  Return"
+	elif war.org.player_rank==1 and drops(wallet)>0 and drops(wallet)<DROP_LIMIT:
+		toggle = "    V  Collect" if wallet.get("turn_in",false) else "    V  Deliver"
 	elif war.org.player_rank in [1,2,3] and not wallet.goods and not Payroll.carried(wallet):
 		toggle = "    V  Sales" if officer_duty else "    V  Courier"
 	war.caption(Vector2(28,149),"Pending  $%.2f" % (Payroll.pending(wallet)/100.0)+toggle,gold,13)

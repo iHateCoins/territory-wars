@@ -81,6 +81,9 @@ func run():
 	var door = s.entrance(home,w.projects.sites[home].building)
 	for person in [soldier,lt,captain]:
 		person.body.position = door
+	s.work()
+	check(s.funds(soldier).batches[1]==1000,"NPC Soldier waits for further drops")
+	s.elapsed += s.COLLECTION_IDLE
 	for k in 3:
 		s.work()
 	check(s.funds(soldier).earned==100 and s.funds(lt).earned==80 and s.funds(captain).earned==70,"NPC delivery shares")

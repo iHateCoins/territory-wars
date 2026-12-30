@@ -119,6 +119,7 @@ func run():
 	await benchmark(false)
 	await benchmark(true)
 	await player_jobs()
+	await soldier_batches()
 	quit(1 if failed else 0)
 
 # Exercise the live wage rules against the two design examples.
@@ -209,3 +210,57 @@ func player_jobs():
 	w.org.clear_post(j,0)
 	check(ledger.losses==1390 and ledger.discrepancy(s)==0,"Captured clubhouse loses stored receipts exactly once")
 	c.free()
+
+func soldier_batches():
+	await launch(true)
+	var h = s.homes[0]
+	var crew = w.org.members(0)
+	var recruit = crew.back()
+	var lt = crew[2]
+	var sale = s.funds(recruit)
+	sale.origin = h
+	w.org.player_rank = 1
+	s.request = true
+	for i in 10:
+		sale.cash = 1000*(1+i%2)
+		ledger.book(0).gross += sale.cash
+		s.officer_action(0,recruit.body.position)
+		if i==2:
+			key(KEY_V)
+			check(s.wallet.get("turn_in",false),"V selects early delivery")
+			key(KEY_V)
+			check(not s.wallet.turn_in,"V resumes collection")
+	check(s.drops(s.wallet)==10 and s.wallet.batches[1]==15000 and sale.earned==1800,"Ten variable-size drop-offs")
+	sale.cash = 1000
+	ledger.book(0).gross += sale.cash
+	s.officer_action(0,lt.body.position)
+	check(sale.cash==1000 and s.drops(s.wallet)==0 and s.wallet.earned==1500 and ledger.discrepancy(s)==0,"Full load goes to Lieutenant once")
+	s.officer_action(0,recruit.body.position)
+	sale.cash = 1000
+	ledger.book(0).gross += sale.cash
+	key(KEY_V)
+	s.officer_action(0,lt.body.position)
+	check(sale.cash==1000 and s.wallet.earned==1600 and not s.wallet.has("turn_in"),"Early delivery while another pickup is ready")
+	var soldier = s.nearest_member(0,1,c.player.position,INF)
+	var bag = s.funds(soldier)
+	for i in 10:
+		if i>0:
+			sale.cash = 1000
+			ledger.book(0).gross += sale.cash
+		s.deliver(sale,soldier)
+	sale.cash = 1000
+	ledger.book(0).gross += sale.cash
+	check(s.deliver(sale,soldier)==0 and sale.cash==1000 and s.drops(bag)==10,"NPC accepts ten and refuses overflow")
+	w.save_state()
+	var name_key = soldier.title
+	c.free()
+	await launch(false)
+	bag = s.accounts[name_key]
+	check(s.drops(bag)==10 and ledger.discrepancy(s)==0,"Load count and cash survive reload")
+	lt = w.org.members(0)[2]
+	soldier = w.org.members(0).filter(func(n):return n.title==name_key)[0]
+	soldier.body.position = lt.body.position
+	s.work()
+	check(s.drops(bag)==0 and bag.earned==1000 and ledger.discrepancy(s)==0,"NPC turns in full load immediately")
+	c.free()
+	DirAccess.remove_absolute(PATH)

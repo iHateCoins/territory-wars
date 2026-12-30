@@ -33,7 +33,13 @@ static func pay(b,amount,rank=-1):
 		b.jobs += 1
 		b.direct[rank] += amount
 
+static func clear_drops(b):
+	b.erase("drops")
+	b.erase("last_drop")
+	b.erase("turn_in")
+
 func drop(b):
+	clear_drops(b)
 	losses += carried(b)
 	b.cash = 0
 	b.goods = 0
