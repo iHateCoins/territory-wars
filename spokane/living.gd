@@ -331,6 +331,22 @@ func traffic(delta):
 			car.offset = next
 		world.impact.sweep(car,car.motion,delta)
 
+var nearest = null
+
+func contact_name():
+	return nearest.title+("  /  "+world.GANGS[nearest.team] if nearest.member else "")
+
+func talk():
+	if nearest==null or nearest.body.position.distance_to(world.player.position)>5.6:
+		return
+	var line = "Try the next block over." if nearest.met else "You're on block %d." % (nearest.block+1)
+	if nearest.member:
+		line = world.war.org.talk(nearest)
+	nearest.met = true
+	if nearest.member:
+		world.war.save_state()
+	say(contact_name()+"   •   "+line)
+
 func tick(delta,x,z):
 	remaining -= delta
 	traffic(delta)
@@ -339,7 +355,7 @@ func tick(delta,x,z):
 		if car.parked and not car.sliding and car.view.previous==car.body.transform and not car.view.moving and not car.view.braking and car.view.steering==0:
 			continue
 		car.view.update_motion(car.body.transform,delta,false,0,false,not car.parked)
-	var nearest = null
+	nearest = null
 	var distance = 5.6
 	crowd_frame = (crowd_frame+1)%6
 	for npc in walkers:
@@ -392,7 +408,7 @@ func tick(delta,x,z):
 		var slowing = riding.motion.dot(-riding.body.basis.z)*z>0.1
 		drive(delta,x,-z,brake)
 		riding.view.update_motion(riding.body.transform,delta,true,x,brake or slowing)
-		if request==KEY_E:
+		if request==KEY_F:
 			exit_car()
 	else:
 		var vehicle = null
@@ -407,8 +423,8 @@ func tick(delta,x,z):
 				vehicle = car
 				range_left = d
 		if vehicle!=null:
-			prompt = "[E] Enter car     "
-			if request==KEY_E:
+			prompt = "[F] Enter car     "
+			if request==KEY_F:
 				begin_boarding(vehicle)
 				riding = vehicle
 				world.player.hide()
@@ -418,22 +434,12 @@ func tick(delta,x,z):
 				remaining = 0
 		elif broken_nearby:
 			prompt = "Vehicle disabled     "
-		if nearest!=null:
-			var i = nearest.block
-			var who = nearest.title
-			if nearest.member:
-				who += "  /  "+world.GANGS[nearest.team]
-			prompt += "[F] Talk to "+who
-			if request==KEY_F:
-				var line = "Try the next block over." if nearest.met else "You're on block %d." % (i+1)
-				if nearest.member:
-					line = world.war.org.talk(nearest)
-				nearest.met = true
-				if nearest.member:
-					world.war.save_state()
-				say(who+"   •   "+line)
+		if nearest!=null and (not world.war.ground or not world.war.start.local_action):
+			prompt += "[E] Talk to "+contact_name()
+			if request==KEY_E:
+				talk()
 	request = 0
 	if riding!=null:
-		prompt = ("ENGINE DISABLED     " if riding.disabled else "")+"[Space] Brake     [E] Exit when stopped"
+		prompt = ("ENGINE DISABLED     " if riding.disabled else "")+"[Space] Brake     [F] Exit when stopped"
 	return message if remaining>0 else prompt
 

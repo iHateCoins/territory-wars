@@ -32,6 +32,14 @@ func key(code):
 	e.pressed = true
 	c._input(e)
 
+func click_panel(x,y):
+	var e = InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = w.get_global_transform_with_canvas()*(q.PANEL.position+Vector2(x,y))
+	c._input(e)
+	check(not c.trigger and c.click_position==null,"Panel consumes fire input")
+
 func run():
 	await launch(true)
 	var home = s.homes[0]
@@ -57,13 +65,13 @@ func run():
 	c.player.position = s.door(s.homes[1])
 	check(q.purchase(home,0,1)!="" and q.purchase(s.homes[1],0,1)!="","No remote or rival sale")
 	c.player.position = door
-	key(KEY_Q)
+	key(KEY_TAB)
 	key(KEY_1)
-	key(KEY_3)
+	click_panel(105,136)
 	key(KEY_4)
 	key(KEY_5)
 	await process_frame
-	key(KEY_Q)
+	key(KEY_TAB)
 	var store = q.shops[home]
 	check(b.wealth==1700 and store.cut==1830 and store.supplier==16470 and store.kit.ammo==285,"Real counter input and exact 90/10 split")
 	check(k.pack==1 and s.Gear.capacity(b)==15 and k.vest==1,"Equipment active")
@@ -81,16 +89,21 @@ func run():
 	s.elapsed += 2
 	s.weapons()
 	w.shoot()
-	key(KEY_X)
+	key(KEY_R)
 	s.elapsed += 2
 	s.weapons()
 	check(k.loaded==15 and k.ammo==0,"Manual partial reload conserves rounds")
 	w.shots.clear()
 	var car = c.life.cars[1]
 	c.player.position = car.body.position+car.body.basis.x*2
-	key(KEY_T)
+	key(KEY_6)
+	check(k.pistol==1,"Trunk shortcuts require inventory")
+	key(KEY_I)
+	key(KEY_6)
 	check(k.pistol==0 and q.trunks.has(1) and b.wealth==0,"Stow in one physical vehicle")
-	key(KEY_Y)
+	click_panel(236,255)
+	key(KEY_ESCAPE)
+	check(not q.menu,"Escape closes kit")
 	check(k.ammo==15 and b.wealth==100 and k.pistol==1,"Retrieve from same vehicle")
 	c.player.position = door
 	check(truck.dispatch(0,-1,home),"Restock dispatched")
@@ -141,7 +154,8 @@ func run():
 	c.player.position = s.door(j)
 	check(not q.loot(c.player.position),"No remote looting")
 	c.player.position = pos
-	key(KEY_L)
+	key(KEY_E)
+	s.tick(0.01)
 	check(s.wallet.kit.ammo==30,"Nearby recovery")
 	c.player.position = door
 	check(truck.dispatch(0,-1,home),"Replacement shipment dispatched")

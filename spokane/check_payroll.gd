@@ -232,9 +232,9 @@ func soldier_batches():
 		ledger.book(0).gross += sale.cash
 		s.officer_action(0,recruit.body.position)
 		if i==2:
-			key(KEY_V)
+			key(KEY_Q)
 			check(s.wallet.get("turn_in",false),"V selects early delivery")
-			key(KEY_V)
+			key(KEY_Q)
 			check(not s.wallet.turn_in,"V resumes collection")
 	check(w.respect==0 and recruit.reputation==7.5,"$150 delivered by Recruit, no pickup bonus")
 	check(s.drops(s.wallet)==10 and s.wallet.batches[1]==15000 and sale.earned==1800,"Ten variable-size drop-offs")
@@ -246,7 +246,7 @@ func soldier_batches():
 	s.officer_action(0,recruit.body.position)
 	sale.cash = 1000
 	ledger.book(0).gross += sale.cash
-	key(KEY_V)
+	key(KEY_Q)
 	s.officer_action(0,lt.body.position)
 	check(sale.cash==1000 and s.wallet.earned==1600 and not s.wallet.has("turn_in"),"Early delivery while another pickup is ready")
 	var soldier = s.nearest_member(0,1,c.player.position,INF)

@@ -207,7 +207,12 @@ func _ready():
 	directory.setup(self)
 	hud.position = Vector2(18,138)
 	hud.hide()
-	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Enter / exit     Space   Brake\nF   Talk     G   Recruit     Enter, hold and clear\nB   Goods / handoff     M   Strategic map     H   Roster     R   Reset\nF2   Rank stars     F3   Stats     J   Finances     F4   Command override     Esc   Pause"
+	hud.text = "CONTROLS   /   F1 to close\nWASD   Move / drive     Shift   Sprint\nMouse   Aim     LMB   Fire     Wheel   Zoom\nE   Interact     F   Enter / exit car     Space   Brake     G   Recruit"
+	if war.ground:
+		hud.text += "\nR   Reload     Tab   Inventory / shop / trunk     Q   Switch task     J   Finances"
+	hud.text += "\nM   Map     H   Roster     Esc   Back / pause\nF2   Rank stars     F3   Stats     F9   Reset"
+	if war.ground:
+		hud.text += "     F4   Command override"
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color("101a25ed")
 	panel.border_color = Color("f4d273")
@@ -242,6 +247,8 @@ func _input(event):
 		if war.ground and war.start.q.key(event.keycode):
 			get_viewport().set_input_as_handled()
 			return
+		if war.ground and event.keycode in [KEY_H,KEY_M,KEY_J]:
+			war.start.q.menu = false
 		if event.keycode==KEY_H and not chart.visible:
 			directory.open()
 			get_viewport().set_input_as_handled()
@@ -254,9 +261,9 @@ func _input(event):
 			manpower.open(event.keycode==KEY_J)
 			get_viewport().set_input_as_handled()
 			return
-		if event.keycode == KEY_R and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
+		if event.keycode == KEY_F9 and impact.stunned<=0 and not war.fronts.local_fight() and not chart.visible:
 			war.reset_player()
-		if event.keycode==KEY_V and war.ground:
+		if event.keycode==KEY_Q and war.ground:
 			if war.start.wallet.cash>0:
 				war.start.returning = not war.start.returning
 			elif war.org.player_rank==1 and war.start.drops(war.start.wallet)>0:
@@ -266,7 +273,7 @@ func _input(event):
 			elif war.org.player_rank in [1,2,3] and war.start.wallet.goods==0:
 				war.start.officer_duty = not war.start.officer_duty
 			war.start.next_review = 0
-		if event.keycode==KEY_B and war.ground:
+		if event.keycode==KEY_E and war.ground:
 			war.start.request = true
 		if event.keycode == KEY_G and not chart.visible:
 			war.recruit = true
@@ -286,9 +293,15 @@ func _input(event):
 			ranks.visible = not ranks.visible
 		if event.keycode == KEY_F3:
 			life.debug = not life.debug
-		if event.keycode in [KEY_E,KEY_F] and not chart.visible:
+		if event.keycode==KEY_F or (event.keycode==KEY_E and not war.ground):
+			if war.ground:
+				war.start.q.menu = false
 			life.request = event.keycode
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if war.ground and event.pressed and war.start.q.click(event.position):
+			release_trigger()
+			get_viewport().set_input_as_handled()
+			return
 		trigger = event.pressed and not chart.visible and life.riding==null and impact.stunned<=0
 		if trigger:
 			click_position = event.position
@@ -355,7 +368,7 @@ func _physics_process(delta):
 	district = war.fronts.territory(pos)
 	radar.update_map()
 	if life.debug:
-		counter.text += "\nWheel  Zoom     R  Reset"
+		counter.text += "\nWheel  Zoom     F9  Reset"
 	if chart.visible:
 		chart.queue_redraw()
 	else:

@@ -8,10 +8,11 @@ Lieutenant and two Soldiers each have one Legacy Pistol with 15 loaded
 rounds. Recruits start broke and unarmed. Promotions grant no equipment.
 Standard and Influence retain their previous weapon rules.
 
-On foot, Q or I opens your kit and points to the nearest friendly counter.
+On foot, Tab or I opens your kit and points to the nearest friendly counter.
 Time keeps running. Open the panel beside HQ or a working Clubhouse to
 collect wages held there. Return recovered syndicate receipts at HQ.
-Spend personal cash with the number keys while the counter is open.
+Click a row or press its number to spend personal cash at the counter.
+Esc closes the kit. F1 shows controls. Q switches delivery tasks.
 
 1   Legacy Pistol       $30   Empty, 15-round magazine
 2   One round            $1   9 mm
@@ -19,10 +20,10 @@ Spend personal cash with the number keys while the counter is open.
 4   Backpack            $48   Raises goods capacity from 10 to 15
 5   Light vest          $90   Cuts bullet damage by 25%
 
-X reloads in 1.6 seconds. Empty magazines reload automatically with spare
-rounds. L takes nearby loot. Excess gear stays on the ground. Stand next
-to a stopped parked or disabled car and press T to stow everything or Y
-to retrieve what fits. Stowed delivery money becomes sealed receipts.
+R reloads in 1.6 seconds. Empty magazines reload automatically with spare
+rounds. E prioritizes loot, then delivery work, then conversation. Excess gear stays on the ground. Stand next
+to a stopped parked or disabled car and open the kit. Click Stow all (6) or
+Retrieve (7) to transfer what fits. Stowed delivery money becomes sealed receipts.
 Death drops your belongings, including the rounds left in your pistol.
 
 NPCs shop with their own money. Armed patrols can join assaults. Most
@@ -59,11 +60,11 @@ the target. The isolated border drill still triggers on entry.
 
 M shows HQ crowns and blue F factory markers. Starting buildings consume
 housing immediately. Start on the HQ sidewalk. Follow the gold marker to
-the factory pickup point and press B on foot. Stock starts at 24 units.
-Carry up to 10 without a backpack. Your next marker shows a potential customer. Press B to
+the factory pickup point and press E on foot. Stock starts at 24 units.
+Carry up to 10 without a backpack. Your next marker shows a potential customer. Press E to
 sell for $10 on a friendly block. The same customer waits 45 seconds.
-V switches between customers and the nearest working Soldier when you
-carry cash. Press B beside that Soldier to hand over your proceeds.
+Q switches between customers and the nearest working Soldier when you
+carry cash. Press E beside that Soldier to hand over your proceeds.
 Only delivery earns your 12% cut. A full load earns $12. H shows member
 cash and guard assignments. The map and pause menu stop the simulation.
 
@@ -94,15 +95,15 @@ and orders within their current region, and the Boss has gang-wide access.
 F4 bypasses rank checks only. Costs and security restrictions still apply.
 
 Delivery work
-Soldiers can carry 10 cash drop-offs from the same region. Each B pickup
-counts once regardless of value. V switches between collecting and early
+Soldiers can carry 10 cash drop-offs from the same region. Each E pickup
+counts once regardless of value. Q switches between collecting and early
 delivery. At 10 drops the marker directs you to a Lieutenant. NPC Soldiers
 deliver when full or after 20 seconds without another drop-off.
 
 Soldiers collect from Recruits and pay Lieutenants. Lieutenants bring
 regional receipts to the clubhouse or give HQ receipts to Captains.
-Captains collect at clubhouses and deliver to HQ. B performs the nearby
-handoff. When empty-handed, officers can press V to switch between courier
+Captains collect at clubhouses and deliver to HQ. E performs the nearby
+handoff. When empty-handed, officers can press Q to switch between courier
 guidance and selling goods. Finish any outstanding load after promotion.
 NPCs travel on foot and can be interrupted. Unavailable receivers delay
 delivery. An acting courier can cover a player's vacant NPC shift.
@@ -404,24 +405,24 @@ street, then head east to the first crossing and north along the wall.
 Test all zoom levels, including while driving, and check shadow quality.
 
 First steps
-At block 17 press F to meet Moe Vale, then F again for a follow-up.
+At block 17 press E to meet Moe Vale, then E again for a follow-up.
 Every bullet that hits a car has an independent 13% chance to disable
 its engine. Rival defenders can fire at drivers inside their territory.
 All bullet hits on your car also roll for occupant damage, even with a disabled
 engine. With 1, 2, 3 or 4 people aboard the chance of missing everyone
 is 70%, 64%, 44% or 35%. On a hit, one person takes full bullet damage.
 The driver and each passenger have equal chances of being selected.
-Disabled cars coast and can still steer and brake. Stop and press E to
+Disabled cars coast and can still steer and brake. Stop and press F to
 exit. Choose another working car. Disabled cars persist across saves.
 
-Press E for the nearby red car. W drives forward, S slows and reverses,
-A/D steer and Space brakes. Stop and press E to step out.
+Press F for the nearby red car. W drives forward, S slows and reverses,
+A/D steer and Space brakes. Stop and press F to step out.
 
-On foot, WASD walks and Shift runs. E enters a nearby parked vehicle.
-F talks to the nearest person. Teal caps identify Foundry, orange Signal
+On foot, WASD walks and Shift runs. F enters a nearby parked vehicle.
+E talks to the nearest person. Teal caps identify Foundry, orange Signal
 and purple Violet Club. Member introductions persist between sessions.
 M pauses street motion and toggles the territory map. Yellow marks you.
-Scroll to zoom. F3 shows runtime stats. R returns you home and
+Scroll to zoom. F3 shows runtime stats. F9 returns you home and
 restores the car you are currently driving to its original parking space.
 
 Scope
@@ -473,7 +474,7 @@ affect NPC selection. An ambitious member passed over after a
 boss dies can split off with a block and a friend. Up to three NPC gangs
 can form. These transitions are triggered by campaign events.
 
-F introduces you to a member. G enlists them. Each adds one trust the
+E introduces you to a member. G enlists them. Each adds one trust the
 first time. A shared victory also adds one. At two trust they will follow.
 As a Lieutenant or higher with two followers, leave local combat, then stand
 on the Foundry block you want on foot. Press H. Review the two names

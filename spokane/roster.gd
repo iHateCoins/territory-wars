@@ -170,7 +170,7 @@ func show_member(index):
 			profile.text += "Cash delivered   +%.1f per $10\n" % org.REP_PER_TEN
 		profile.text += "\n"
 		if org.team==0:
-			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nReach Lieutenant to break away.\n\nUse F to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
+			profile.text += "Promotions require an opening one rank above yours. Higher reputation improves your odds.\n\nReach Lieutenant to break away.\n\nUse E to meet a member and G to recruit. Each earns one trust the first time. Winning together also builds trust.\n\nTwo trust earns personal loyalty. Current crew get first choice when you leave."
 		else:
 			profile.text += "Home block #%d\n\nYour captain and lieutenant are chosen from your followers." % (org.home+1)
 		return

@@ -25,9 +25,9 @@ func launch(fresh):
 	w.fronts.planning = false
 	await physics_frame
 
-func press_b():
+func press_e():
 	var event = InputEventKey.new()
-	event.keycode = KEY_B
+	event.keycode = KEY_E
 	event.pressed = true
 	city._input(event)
 	s.tick(0.01)
@@ -61,11 +61,11 @@ func run():
 	ui.close()
 	s.next_orders = 10
 	city.player.position = s.entrance(home,s.factories[home].id)
-	press_b()
+	press_e()
 	check(s.wallet.goods==10 and s.factories[home].stock==14,"Factory pickup by key")
 	var buyer = city.life.pop.civilians[home].filter(func(n):return s.interested(n))[0]
 	city.player.position = buyer.body.position
-	press_b()
+	press_e()
 	check(w.respect==0,"No credit at sale")
 	check(s.wallet.goods==9 and s.wallet.cash==1000 and s.wallet.earned==0 and not s.interested(buyer),"Walk-up sale, no premature wage or immediate repeat")
 	w.save_state()
@@ -75,7 +75,7 @@ func run():
 	var soldier = s.nearest_member(0,1,city.player.position,INF)
 	city.player.position = soldier.body.position
 	s.next_orders = 10
-	press_b()
+	press_e()
 	check(w.respect==0.5 and soldier.reputation==0,"First handoff credits sender only")
 	check(s.wallet.cash==0 and s.wallet.earned==120 and s.funds(soldier).batches[1]==1000,"12 percent on delivery")
 	var lt = w.org.members(0)[2]

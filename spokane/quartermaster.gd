@@ -49,7 +49,7 @@ func open(i,initial=false):
 	w.dirty = true
 
 func label_site(i):
-	pins[i] = pin(s.door(i)+Vector3.UP*1.8,"Q   /   QUARTERMASTER",GOLD)
+	pins[i] = pin(s.door(i)+Vector3.UP*1.8,"TAB   /   QUARTERMASTER",GOLD)
 
 func ready_site(i,g):
 	return shops.has(i) and shops[i].team==g and city.gang(i)==g and not w.fronts.battles.has(i)
@@ -254,7 +254,7 @@ func take(box,b,g):
 		Gear.reload_weapon(b,s.elapsed)
 	w.dirty = true
 
-func loot(p,n=null):
+func loot(p,n=null,preview=false):
 	for j in range(caches.size()-1,-1,-1):
 		var box = caches[j]
 		var point = Vector3(box.x,0,box.z)
@@ -267,6 +267,8 @@ func loot(p,n=null):
 		if box.money+box.receipts+box.kit.ammo==0 and (box.goods==0 or b.goods>=Gear.capacity(b)):
 			if not ["pistol","vest","pack"].any(func(item):return box.kit[item]>0 and b.kit[item]==0):
 				continue
+		if preview:
+			return true
 		take(box,b,w.org.team if n==null else n.team)
 		if not nonempty(box):
 			for node in markers[j]:
@@ -352,28 +354,56 @@ func restore(data):
 		box_marker(box)
 	freight.restore(data.freight)
 
+const PANEL = Rect2(16,206,344,331)
+const BUY_KEYS = [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]
+
+func panel_key(point):
+	var offset = point-PANEL.position
+	if offset.y>=79 and offset.y<194:
+		return BUY_KEYS[int((offset.y-79)/23)]
+	if offset.y>=246 and offset.y<269:
+		if offset.x>=201:
+			return KEY_7
+		if offset.x>=76:
+			return KEY_6
+	return 0
+
+func click(pixel):
+	var point = w.get_global_transform_with_canvas().affine_inverse()*pixel
+	if not menu or not PANEL.has_point(point):
+		return false
+	var code = panel_key(point)
+	if code:
+		key(code)
+	return true
+
 func key(code):
-	if code not in [KEY_Q,KEY_I,KEY_X,KEY_L,KEY_T,KEY_Y,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
+	if code==KEY_ESCAPE and menu:
+		menu = false
+		w.queue_redraw()
+		return true
+	if code not in [KEY_TAB,KEY_I,KEY_R,KEY_6,KEY_7,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5]:
 		return false
 	if w.life.riding!=null or city.impact.stunned>0:
 		return false
 	var p = city.player.position
 	var i = nearest(w.org.team,p)
-	if code==KEY_X:
+	if code==KEY_R:
 		if Gear.reload_weapon(s.wallet,s.elapsed):
 			w.dirty = true
-	elif code==KEY_L:
-		w.life.say("Recovered supplies" if loot(p) else "No loot within reach")
-	elif code in [KEY_T,KEY_Y]:
-		w.life.say(trunk(code==KEY_T))
-	elif code in [KEY_Q,KEY_I]:
+	elif code in [KEY_6,KEY_7]:
+		if not menu:
+			return false
+		w.life.say(trunk(code==KEY_6))
+	elif code in [KEY_TAB,KEY_I]:
+		city.release_trigger()
 		menu = not menu
 		if menu and i>=0:
 			var paid = collect_pay(i)
 			if paid>0:
 				w.life.say("Collected $%.2f wages" % (paid/100.0))
 	elif menu:
-		var j = [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5].find(code)
+		var j = BUY_KEYS.find(code)
 		var index = [0,1,1,2,3][j]
 		var qty = 15 if j==2 else 1
 		var issue = purchase(i,index,qty)
@@ -391,15 +421,17 @@ func draw():
 		ammo = "RELOAD    %.1fs" % maxf(0,k.reload_at-s.elapsed)
 	w.plate(Vector2(16,166),226,31,MINT if Gear.armed(b) else GOLD)
 	w.caption(Vector2(28,187),ammo,Color.WHITE,14)
-	w.caption(Vector2(166,187),"Q   Kit",GOLD,14)
+	w.caption(Vector2(166,187),"Tab  Kit",GOLD,14)
 	if not menu or w.life.riding!=null:
 		return
 	var i = nearest(w.org.team,city.player.position)
 	var local = at_site(i,w.org.team,city.player.position)
-	var y = 206
-	var height = 331
-	w.plate(Vector2(16,y),344,height,GOLD)
-	var pos = Vector2(31,y+25)
+	w.plate(PANEL.position,PANEL.size.x,PANEL.size.y,GOLD)
+	var pos = PANEL.position+Vector2(15,25)
+	var mouse = w.get_local_mouse_position()
+	var hover = panel_key(mouse) if PANEL.has_point(mouse) else 0
+	if hover in BUY_KEYS:
+		w.draw_rect(Rect2(PANEL.position+Vector2(6,79+23*BUY_KEYS.find(hover)),Vector2(332,23)),Color(1,1,1,0.12))
 	w.caption(pos,"QUARTERMASTER    /    "+("OPEN" if local else "FIELD KIT"),GOLD,17)
 	var line = "No counter in service"
 	if i>=0:
@@ -424,6 +456,8 @@ func draw():
 		w.caption(at+Vector2(272,0),str(int(stock)),tint,14)
 	w.caption(pos+Vector2(0,192),"Personal $%.2f    /    Recovered $%.2f" % [b.wealth/100.0,b.get("recovered",0)/100.0],MINT,14)
 	w.caption(pos+Vector2(0,215),"Pack  +5 goods     •     Vest  −25% gun damage",DIM,13)
-	w.caption(pos+Vector2(0,237),"X  Reload     L  Loot     T  Stow all     Y  Retrieve",DIM,13)
+	w.caption(pos+Vector2(0,237),"Trunk",DIM,13)
+	w.caption(pos+Vector2(65,237),"[6]  Stow all",GOLD if hover==KEY_6 else Color.WHITE,13)
+	w.caption(pos+Vector2(190,237),"[7]  Retrieve",GOLD if hover==KEY_7 else Color.WHITE,13)
 	w.caption(pos+Vector2(0,259),"At HQ, reopen to return syndicate receipts.",DIM,13)
-	w.caption(pos+Vector2(0,286),"1–5  Buy locally     •     Q  Close    /    Live",GOLD,14)
+	w.caption(pos+Vector2(0,286),"Click or 1–5 to buy    •    Tab  Close    /    Live",GOLD,14)

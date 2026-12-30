@@ -43,7 +43,7 @@ func run():
 	var cabin = RandomNumberGenerator.new()
 	cabin.seed = 912
 	var health = 100
-	life.request = KEY_E
+	life.request = KEY_F
 	life.tick(0.016,0,0)
 	var car = life.riding
 	var body = car.body
@@ -108,7 +108,7 @@ func run():
 	war.save_path = ""
 	life.exit_car()
 	verify(life.riding==null,"Driver can exit")
-	life.request = KEY_E
+	life.request = KEY_F
 	life.tick(0.016,0,0)
 	verify(life.riding!=car,"Cannot restart disabled vehicle")
 	var traffic = life.cars[0]

@@ -404,19 +404,30 @@ func marker(point,label):
 	var heading = ("N" if offset.z<0 else "S") if absf(offset.z)>absf(offset.x) else ("W" if offset.x<0 else "E")
 	hint = "%s   ·   %d m %s" % [label,roundi(offset.length()),heading]
 
+var local_action = false
+
 func interact():
+	local_action = false
 	show_goal = false
 	hint = ""
 	if war.life.riding!=null or city.impact.stunned>0:
 		return
 	var p = city.player.position
 	var g = war.org.team
+	if not q.caches.is_empty() and q.loot(p,null,true):
+		local_action = true
+		hint = "[E]  Loot supplies"
+		if request:
+			q.loot(p)
+			war.life.say("Recovered supplies")
+		return
 	var i = war.fronts.territory(p)
 	if wallet.cash==0 and wallet.goods==0 and officer_action(g,p):
 		return
 	var soldier = nearest_member(g,1,p,INF,null,wallet.get("origin",i)) if wallet.cash>0 else null
 	if soldier!=null and soldier.body.position.distance_to(p)<5:
-		hint = "[B]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
+		local_action = true
+		hint = "[E]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
 		if request:
 			returning = false
 			var paid = deliver(wallet,soldier,null)
@@ -428,7 +439,8 @@ func interact():
 	if wallet.goods>0 and i>=0 and city.gang(i)==g and (wallet.cash==0 or region(g,i)==region(g,wallet.origin)):
 		var buyer = customer(i,p,4.5)
 		if buyer!=null:
-			hint = "[B]  Sell one unit   ·   $10"
+			local_action = true
+			hint = "[E]  Sell one unit   ·   $10"
 			if request:
 				sell(buyer,wallet)
 				war.life.say("Sold 1 unit   •   $10 to deliver")
@@ -452,7 +464,8 @@ func interact():
 		var f = factories[block]
 		var door = entrance(block,f.id)
 		if p.distance_to(door)<5:
-			hint = "[B]  Collect goods   ·   %d in stock" % f.stock if f.stock>0 else "Factory restocking"
+			local_action = f.stock>0
+			hint = "[E]  Collect goods   ·   %d in stock" % f.stock if f.stock>0 else "Factory restocking"
 			if request and f.stock>0:
 				war.life.say("Collected %d goods" % collect(f,wallet))
 		else:
@@ -557,7 +570,8 @@ func route_cash(g,b,p,origin,actor=null):
 			actor.errand = goal
 		return true
 	if actor==null:
-		hint = "[B]  Deliver to "+label
+		local_action = true
+		hint = "[E]  Deliver to "+label
 		if not request:
 			return true
 	var gross = b.batches[rank]
@@ -589,8 +603,11 @@ func pickup_club(g,b,p,actor=null):
 		else:
 			actor.errand = door(i)
 	elif actor==null and not request:
-		hint = "[B]  Collect clubhouse receipts"
+		local_action = true
+		hint = "[E]  Collect clubhouse receipts"
 	else:
+		if actor==null:
+			local_action = true
 		b.regional += ledger.clubs[i]
 		ledger.clubs[i] = 0
 		war.dirty = true
@@ -626,7 +643,8 @@ func officer_action(g,p):
 					nearest = n
 					distance = d
 				continue
-			hint = "[B]  Take receipts from "+n.title
+			local_action = true
+			hint = "[E]  Take receipts from "+n.title
 			if request:
 				if rank==1:
 					take_drop(b,wallet,b.get("origin",n.block),n)
@@ -772,6 +790,8 @@ func tick(dt):
 	if request or elapsed>=next_review:
 		next_review = elapsed+0.15
 		interact()
+		if request and not local_action and war.life.riding==null and city.impact.stunned<=0:
+			war.life.talk()
 		request = false
 
 func draw():
@@ -783,11 +803,11 @@ func draw():
 	war.caption(Vector2(28,127),"%s    Carrying $%.2f" % [load_text,Payroll.carried(wallet)/100.0],Color.WHITE,13)
 	var toggle = ""
 	if wallet.cash:
-		toggle = "    V  Sell" if returning else "    V  Return"
+		toggle = "    Q  Sell" if returning else "    Q  Return"
 	elif war.org.player_rank==1 and drops(wallet)>0 and drops(wallet)<DROP_LIMIT:
-		toggle = "    V  Collect" if wallet.get("turn_in",false) else "    V  Deliver"
+		toggle = "    Q  Collect" if wallet.get("turn_in",false) else "    Q  Deliver"
 	elif war.org.player_rank in [1,2,3] and not wallet.goods and not Payroll.carried(wallet):
-		toggle = "    V  Sales" if officer_duty else "    V  Courier"
+		toggle = "    Q  Sales" if officer_duty else "    Q  Courier"
 	war.caption(Vector2(28,149),"Pending  $%.2f" % (Payroll.pending(wallet)/100.0)+toggle,gold,13)
 	if hint!="":
 		var p = Vector2((war.size.x-328)/2,war.size.y-134)
