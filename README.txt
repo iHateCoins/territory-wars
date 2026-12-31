@@ -61,8 +61,13 @@ the target. The isolated border drill still triggers on entry.
 M shows HQ crowns and blue F factory markers. Starting buildings consume
 housing immediately. Start on the HQ sidewalk. Follow the gold marker to
 the factory pickup point and press E on foot. Stock starts at 24 units.
-Carry up to 10 without a backpack. Your next marker shows a potential customer. Press E to
-sell for $10 on a friendly block. The same customer waits 45 seconds.
+Carry up to 10 without a backpack. Each buyer calls one seller at a time
+on a safe friendly block. Follow the green $ marker and edge arrow.
+The badge turns white when you can press E to sell for $10. A nearby
+caller pauses for the handoff. A call expires after 12 seconds without
+progress or 45 seconds total. Leaving the block or switching to cash
+delivery releases it. Active calls reset on load. A buyer waits 45 seconds
+after a purchase before buying again.
 Q switches between customers and your assigned Soldier when you
 carry cash. Press E beside that Soldier to hand over your proceeds.
 Only delivery earns your 12% cut. A full load earns $12. H shows member
@@ -148,6 +153,7 @@ block. HQ and factory share a block only at founding. AI bosses use the
 same prices and can build for your gang until you become Captain.
 
 Automated checks from the project root
+godot --headless --fixed-fps 60 -s tests/buyer_calls.gd
 godot --headless --fixed-fps 60 -s tests/supervisors.gd
 godot --headless --fixed-fps 60 -s tests/m9_supply.gd
 godot --headless --fixed-fps 60 -s spokane/check_ground.gd

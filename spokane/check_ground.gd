@@ -74,6 +74,10 @@ func run():
 	check(w.restored and w.ground and s.wallet.cash==1000 and s.wallet.goods==9 and s.customers.size()==1 and s.factories[home].stock==14,"Goods, cash, factories and first customer restored")
 	var soldier = s.supervisor(0,1,null,home)
 	check(s.assignments[0][s.PLAYER]==soldier.title,"Assigned Soldier available after load")
+	var choose_return = InputEventKey.new()
+	choose_return.pressed = true
+	choose_return.keycode = KEY_Q
+	city._input(choose_return)
 	city.player.position = soldier.body.position
 	s.next_orders = 10
 	press_e()

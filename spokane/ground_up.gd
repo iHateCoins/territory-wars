@@ -452,15 +452,61 @@ func ready(n):
 func interested(person):
 	return person.body.visible and person.down<=0 and person.title.hash()%5!=0 and customers.get(person.title,0)<=elapsed
 
-func customer(i,p,limit):
+# A call belongs to one seller and one civilian identity. Street slots can
+# be reused, so keep the name that was present when the call started.
+const CALL_IDLE = 12.0
+const CALL_LIMIT = 45.0
+var calls = {}
+var reserved = {}
+var skipped = {}
+var buyer_ready = false
+var showing_buyer = false
+
+func release_call(seller,expired=false):
+	if not calls.has(seller):
+		return
+	var order = calls[seller]
+	reserved.erase(order.name_key)
+	calls.erase(seller)
+	if expired:
+		skipped[seller] = {"buyer":order.name_key,"until":elapsed+CALL_IDLE}
+
+func eligible_buyer(person,g):
+	return interested(person) and city.gang(person.block)==g and not war.fronts.battles.has(person.block) and war.fronts.inside(person.body.position,person.block)
+
+func customer(seller,g,blocks_to_try,p):
+	if calls.has(seller):
+		var order = calls[seller]
+		var person = order.person
+		if person.title!=order.name_key or person.block not in blocks_to_try or not eligible_buyer(person,g):
+			release_call(seller)
+		elif elapsed>=order.deadline or elapsed>=order.idle:
+			release_call(seller,true)
+		else:
+			var distance = p.distance_to(person.body.position)
+			if distance<order.best-1.0:
+				order.best = distance
+				order.idle = elapsed+CALL_IDLE
+			return person
 	var best = null
-	for person in war.life.pop.civilians[i]:
-		if not interested(person):
-			continue
-		var dist = person.body.position.distance_to(p)
-		if dist<limit and war.fronts.inside(person.body.position,i) and (dist>5 or war.clear_line(p,person.body.position)):
+	var distance = INF
+	var avoid = skipped.get(seller,{})
+	for i in blocks_to_try:
+		for person in war.life.pop.civilians[i]:
+			if reserved.has(person.title) or (avoid.get("buyer")==person.title and elapsed<avoid.until):
+				continue
+			var d = person.body.position.distance_to(p)
+			if d>=distance or not eligible_buyer(person,g):
+				continue
+			if d<=5 and not war.clear_line(p,person.body.position):
+				continue
 			best = person
-			limit = dist
+			distance = d
+		if best!=null:
+			break
+	if best!=null:
+		reserved[best.title] = seller
+		calls[seller] = {"person":best,"name_key":best.title,"best":distance,"idle":elapsed+CALL_IDLE,"deadline":elapsed+CALL_LIMIT}
 	return best
 
 func collect(f,bag):
@@ -475,7 +521,10 @@ func district(i):
 		blocks[i] = {"gross":0,"buyers":{}}
 	return blocks[i]
 
-func sell(person,bag):
+func sell(person,bag,seller):
+	if bag.goods<=0 or reserved.get(person.title)!=seller or not interested(person):
+		return false
+	release_call(seller)
 	var row = ledger.book(city.gang(person.block))
 	row.gross += PRICE
 	row.sales += PRICE
@@ -489,6 +538,7 @@ func sell(person,bag):
 	bag.cash += PRICE
 	customers[person.title] = elapsed+45
 	war.dirty = true
+	return true
 
 func drops(b):
 	return int(b.get("drops",1)) if b.batches[1]>0 else 0
@@ -543,6 +593,13 @@ func marker(point,label):
 var local_action = false
 
 func interact():
+	buyer_ready = false
+	interact_street()
+	if not showing_buyer:
+		release_call(PLAYER)
+
+func interact_street():
+	showing_buyer = false
 	local_action = false
 	show_goal = false
 	hint = ""
@@ -561,39 +618,42 @@ func interact():
 	if wallet.cash==0 and wallet.goods==0 and officer_action(g,p):
 		return
 	var soldier = supervisor(g,1,null,wallet.get("origin",i)) if wallet.cash>0 else null
-	if soldier!=null and close_to(p,soldier.body.position):
-		local_action = true
-		hint = "[E]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
-		if request:
-			returning = false
-			var paid = deliver(wallet,soldier,null)
-			war.life.say("Cash delivered   •   You earned $%.2f" % (paid/100.0))
-		return
-	if wallet.cash>0 and returning and soldier!=null:
-		marker(soldier.body.position,soldier.title)
-		return
-	if wallet.goods>0 and i>=0 and city.gang(i)==g and (wallet.cash==0 or region(g,i)==region(g,wallet.origin)):
-		var buyer = customer(i,p,4.5)
+	var local_sales = i>=0 and city.gang(i)==g and not war.fronts.battles.has(i)
+	var compatible = wallet.cash==0 or region(g,i)==region(g,wallet.origin)
+	if wallet.goods>0 and local_sales and compatible and not (returning and wallet.cash>0):
+		var buyer = customer(PLAYER,g,[i],p)
 		if buyer!=null:
-			local_action = true
-			hint = "[E]  Sell one unit   ·   $10"
-			if request:
-				sell(buyer,wallet)
-				war.life.say("Sold 1 unit   •   $10 to deliver")
+			showing_buyer = true
+			var point = buyer.body.position
+			buyer_ready = p.distance_to(point)<4.5 and war.clear_line(p,point)
+			if buyer_ready:
+				# Only the caller pauses, and only while their offer is valid.
+				buyer.wait = maxf(buyer.wait,0.3)
+				local_action = true
+				hint = "[E]  Sell to "+buyer.title+"   ·   $10"
+				if request and sell(buyer,wallet,PLAYER):
+					showing_buyer = false
+					buyer_ready = false
+					war.life.say("Sold 1 unit   •   $10 to deliver")
+					next_review = 0
+			else:
+				marker(point,"Buyer   "+buyer.title)
 			return
-	if wallet.cash>0 and (wallet.goods==0 or soldier==null or region(g,i)!=region(g,wallet.origin)):
-		if soldier!=null:
-			marker(soldier.body.position,soldier.title)
-		else:
+	if wallet.cash>0:
+		if soldier==null:
 			hint = "Waiting for an available Soldier"
+		elif close_to(p,soldier.body.position):
+			local_action = true
+			hint = "[E]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
+			if request:
+				returning = false
+				var paid = deliver(wallet,soldier,null)
+				war.life.say("Cash delivered   •   You earned $%.2f" % (paid/100.0))
+		else:
+			marker(soldier.body.position,soldier.title)
 		return
 	if wallet.goods>0:
-		if i>=0 and city.gang(i)==g:
-			var person = customer(i,p,INF)
-			if person!=null:
-				marker(person.body.position,"Customer")
-				return
-		hint = "Find customers on friendly blocks"
+		hint = "Waiting for a buyer on this block" if local_sales else "Find buyers on a safe friendly block"
 		return
 	var block = factory_for(g,p)
 	if block>=0:
@@ -820,6 +880,7 @@ func walk(n,dt):
 	return true
 
 func work():
+	var selling = {}
 	incoming.clear()
 	for n in war.roster:
 		if not n.has("errand"):
@@ -853,16 +914,15 @@ func work():
 				else:
 					n.errand = goal
 		if b.goods>0 and b.cash<3*PRICE and (b.cash==0 or region(g,n.block)==region(g,b.origin)):
-			var buyer = customer(n.block,p,INF)
-			if buyer==null:
-				for i in city.CITY.blocks[n.block].adj:
-					if city.gang(i)==g and not war.fronts.battles.has(i) and (b.cash==0 or region(g,i)==region(g,b.origin)):
-						buyer = customer(i,p,INF)
-						if buyer!=null:
-							break
+			var areas = [n.block]
+			for i in city.CITY.blocks[n.block].adj:
+				if city.gang(i)==g and not war.fronts.battles.has(i) and (b.cash==0 or region(g,i)==region(g,b.origin)):
+					areas.append(i)
+			var buyer = customer(n.title,g,areas,p)
 			if buyer!=null:
+				selling[n.title] = true
 				if close_to(p,buyer.body.position):
-					sell(buyer,b)
+					sell(buyer,b,n.title)
 				else:
 					n.errand = buyer.body.position
 					continue
@@ -881,6 +941,12 @@ func work():
 		elif not n.has("errand") and p.distance_to(n.path.sample_baked(n.offset))>4:
 			n.errand = n.path.sample_baked(n.offset)
 
+	for seller in calls.keys():
+		if seller!=PLAYER and not selling.has(seller):
+			release_call(seller)
+	for seller in skipped.keys():
+		if elapsed>=skipped[seller].until:
+			skipped.erase(seller)
 	for name_key in player_wait.keys():
 		if not incoming.has(name_key):
 			player_wait.erase(name_key)
@@ -958,14 +1024,46 @@ func draw():
 	war.caption(Vector2(28,149),"Pending  $%.2f" % (Payroll.pending(wallet)/100.0)+toggle,gold,13)
 	if hint!="":
 		var p = Vector2((war.size.x-328)/2,war.size.y-134)
-		war.plate(p,328,32,gold)
+		war.plate(p,328,32,mint if showing_buyer else gold)
 		war.caption(p+Vector2(14,22),hint,Color.WHITE,15,310)
-	if show_goal and not city.camera.is_position_behind(destination):
+	if showing_buyer and calls.has(PLAYER):
+		draw_buyer(calls[PLAYER].person.body.position,mint)
+	elif show_goal and not city.camera.is_position_behind(destination):
 		var pos = city.camera.unproject_position(destination)
 		pos = pos.clamp(Vector2(20,24),war.size-Vector2(20,52))
 		war.draw_arc(pos,10,0,TAU,24,gold,2,true)
 
+func draw_buyer(point,mint):
+	if war.size.x<=80 or war.size.y<=140:
+		return
+	var camera = city.camera
+	var screen = camera.unproject_position(point)
+	var center = war.size*0.5
+	var direction = (screen-center).normalized()
+	var safe = Rect2(Vector2(30,56),war.size-Vector2(60,116))
+	var on_screen = safe.has_point(screen) and not camera.is_position_behind(point)
+	var ink = Color("081b20")
+	var badge = screen+Vector2(0,-40)
+	if on_screen:
+		var radius = 15+sin(elapsed*5)*1.5
+		war.draw_arc(screen,radius,0,TAU,32,ink,6,true)
+		war.draw_arc(screen,radius,0,TAU,32,mint,3,true)
+		direction = Vector2.DOWN
+	else:
+		if camera.is_position_behind(point):
+			direction = -direction
+		var extent = safe.size*0.5
+		badge = safe.get_center()+direction*minf(extent.x/maxf(0.001,absf(direction.x)),extent.y/maxf(0.001,absf(direction.y)))
+	var side = direction.orthogonal()*7
+	var tip = badge+direction*22
+	var base = badge+direction*11
+	war.draw_colored_polygon(PackedVector2Array([tip,base+side,base-side]),mint)
+	war.draw_circle(badge,16,ink)
+	war.draw_circle(badge,13,mint if not buyer_ready else Color.WHITE)
+	war.caption(badge+Vector2(-6,7),"$",ink,19)
+
 func depart(n):
+	release_call(n.title)
 	routes.erase(n.title)
 	guards.erase(n.title)
 	if accounts.has(n.title):
