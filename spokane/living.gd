@@ -331,21 +331,51 @@ func traffic(delta):
 			car.offset = next
 		world.impact.sweep(car,car.motion,delta)
 
+const TALK_RANGE = 5.6
+const CLEARANCE = 0.95
 var nearest = null
 
 func contact_name():
 	return nearest.title+("  /  "+world.GANGS[nearest.team] if nearest.member else "")
 
 func talk():
-	if nearest==null or nearest.body.position.distance_to(world.player.position)>5.6:
+	if nearest==null or nearest.body.position.distance_to(world.player.position)>TALK_RANGE:
 		return
 	var line = "Try the next block over." if nearest.met else "You're on block %d." % (nearest.block+1)
 	if nearest.member:
 		line = world.war.org.talk(nearest)
+	# Pause only the speaker. Work and combat still take priority.
+	nearest.wait = maxf(nearest.wait,2.0)
 	nearest.met = true
 	if nearest.member:
 		world.war.save_state()
 	say(contact_name()+"   •   "+line)
+
+# Walkers follow scripted paths, so their physics bodies do not slide
+# around a stationary player. Keep forward progress and step to one side.
+func pass_player(person,previous):
+	if riding!=null or not world.player.visible:
+		return
+	var center = world.player.position
+	if person.position.distance_squared_to(center)>=CLEARANCE*CLEARANCE:
+		return
+	var movement = person.position-previous
+	if movement.is_zero_approx():
+		return
+	var radial = (previous-center).normalized()
+	if radial.is_zero_approx():
+		return
+	var side = radial.cross(Vector3.UP)
+	if movement.dot(side)<0:
+		side = -side
+	for tangent in [side,-side]:
+		var point = previous+tangent*movement.length()
+		if world.war.fronts.nav.clear(previous,point):
+			person.position = point
+			return
+
+func occupied_waypoint(point):
+	return riding==null and world.player.visible and point.distance_squared_to(world.player.position)<CLEARANCE*CLEARANCE
 
 func tick(delta,x,z):
 	remaining -= delta
@@ -356,7 +386,7 @@ func tick(delta,x,z):
 			continue
 		car.view.update_motion(car.body.transform,delta,false,0,false,not car.parked)
 	nearest = null
-	var distance = 5.6
+	var distance = TALK_RANGE
 	crowd_frame = (crowd_frame+1)%6
 	for npc in walkers:
 		if not npc.body.visible or npc.down>0 or (npc.member and npc.role!="patrol"):
@@ -368,12 +398,14 @@ func tick(delta,x,z):
 			if npc.slot%6!=crowd_frame:
 				continue
 			dt *= 6
-		if d<5.6 and (nearest==null or (npc.member and not nearest.member) or (npc.member==nearest.member and d<distance)) and (not npc.member or npc.team==world.war.org.team):
+		if d<TALK_RANGE and (nearest==null or (npc.member and not nearest.member) or (npc.member==nearest.member and d<distance)) and (not npc.member or npc.team==world.war.org.team):
 			nearest = npc
 			distance = d
+		var previous = person.position
 		if npc.member and world.war.ground and world.war.start.walk(npc,dt):
+			pass_player(person,previous)
 			continue
-		if npc.has("sidestep") or npc.anchor or (d<5.6 and riding==null):
+		if npc.has("sidestep") or npc.anchor:
 			continue
 		npc.wait -= dt
 		if npc.wait>0:
@@ -381,7 +413,8 @@ func tick(delta,x,z):
 		# Take occasional shortcuts through accessible lots and courtyards.
 		if npc.has("detour") and not npc.detour.is_empty():
 			person.position = person.position.move_toward(npc.detour[0],dt*abs(npc.pace))
-			if person.position.distance_to(npc.detour[0])<0.2:
+			pass_player(person,previous)
+			if person.position.distance_to(npc.detour[0])<0.2 or (d<1.2 and occupied_waypoint(npc.detour[0])):
 				npc.detour.pop_front()
 			continue
 		var step = npc.pace*dt
@@ -390,6 +423,7 @@ func tick(delta,x,z):
 		var diff = destination-person.position
 		person.rotation.y = atan2(-diff.x,-diff.z)
 		person.position = person.position.move_toward(destination,abs(step)*1.5)
+		pass_player(person,previous)
 		npc.left -= abs(step)
 		if npc.left<=0:
 			npc.wait = rng.randf_range(1,4)

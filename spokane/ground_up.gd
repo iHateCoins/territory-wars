@@ -677,7 +677,7 @@ func walk(n,dt):
 	if dir.length()>0.01:
 		n.body.rotation.y = atan2(-dir.x,-dir.z)
 	n.body.position = here.move_toward(path[0],4*dt)
-	if n.body.position.distance_to(path[0])<0.05:
+	if n.body.position.distance_to(path[0])<0.05 or (here.distance_to(city.player.position)<1.2 and war.life.occupied_waypoint(path[0])):
 		path.pop_front()
 	n.offset = n.path.get_closest_offset(n.body.position)
 	return true
