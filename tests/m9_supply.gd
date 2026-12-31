@@ -159,11 +159,23 @@ func run():
 	check(s.wallet.kit.ammo==30,"Nearby recovery")
 	c.player.position = door
 	check(truck.dispatch(0,-1,home),"Replacement shipment dispatched")
-	var location = truck.vans[0].position
+	# Exercise the actual projectile sweep, with no traffic or pedestrians in the way.
+	var van = truck.vans[0]
+	var location = Vector3(-20,0,-20)
+	van.position = location
+	c.player.position = location+Vector3.RIGHT*10
+	c.life.damage_rng.seed = 41
+	await physics_frame
 	for attempt in 150:
 		if truck.jobs.is_empty():
 			break
-		truck.hit(truck.vans[0])
+		var side = van.global_basis.x
+		w.launch(location-side*3,side,12,Color.WHITE,1)
+		w.advance_shots(0.1)
+		if not w.shots.is_empty():
+			break
+	check(w.shots.is_empty(),"Freight impact consumes projectile")
+	await physics_frame
 	check(truck.jobs.is_empty() and q.caches.size()==2 and q.caches[0].kit.pistol==1 and q.caches[1].kit.ammo==75,"Disabled shipment drops actual cargo")
 	c.player.position = location
 	check(q.loot(location) and s.wallet.kit.ammo==105 and not q.loot(location),"Recover shipment once, excess equipment remains")

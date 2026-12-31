@@ -532,14 +532,14 @@ func advance_shots(delta):
 	for shot in shots.duplicate():
 		var dt = minf(delta,shot.time)
 		var distance = shot.speed*dt
-		var start = shot.pos
-		var end = start+shot.dir*distance
-		var ray = PhysicsRayQueryParameters3D.create(start+lift,end+lift,3)
+		var segment_origin = shot.pos
+		var end = segment_origin+shot.dir*distance
+		var ray = PhysicsRayQueryParameters3D.create(segment_origin+lift,end+lift,3)
 		var wall = city.get_world_3d().direct_space_state.intersect_ray(ray)
-		var limit = distance if wall.is_empty() else start.distance_to(wall.position-lift)
+		var limit = distance if wall.is_empty() else segment_origin.distance_to(wall.position-lift)
 		var best = INF
 		var victim = null
-		var targets = fronts.candidates(start,distance+3.0)
+		var targets = fronts.candidates(segment_origin,distance+3.0)
 		for idx in range(-1,targets.size()):
 			var person = null if idx<0 else targets[idx]
 			if person==null:
@@ -550,7 +550,7 @@ func advance_shots(delta):
 					continue
 			elif is_same(person,shot.shooter) or not fronts.standing(person):
 				continue
-			var offset = (city.player.position if person==null else person.body.position)-start
+			var offset = (city.player.position if person==null else person.body.position)-segment_origin
 			var along = offset.dot(shot.dir)
 			var lateral = offset.length_squared()-along*along
 			if lateral>0.49:
@@ -564,7 +564,7 @@ func advance_shots(delta):
 		shot.speed *= exp(-0.38*dt)
 		shot.pos = end
 		if best<INF:
-			impacts.hit_person(start+shot.dir*best+lift,shot.dir,city.player.position)
+			impacts.hit_person(segment_origin+shot.dir*best+lift,shot.dir,city.player.position)
 			if victim!=null and not victim.member:
 				life.pop.civilian_hit(victim,shot.damage,shot.dir*3.2+Vector3.UP*1.4,shot.personal,shot.shooter)
 			else:
