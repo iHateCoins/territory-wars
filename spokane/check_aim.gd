@@ -18,7 +18,20 @@ func run():
 	scene.set_physics_process(false)
 	var war = scene.war
 	var pos = scene.player.position
-	for height in [32,44,90]:
+	verify(scene.zoom==44,"Default camera height unchanged")
+	var wheel = InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	for i in 20:
+		scene._input(wheel)
+	verify(scene.zoom==16,"Scroll in to half the old minimum")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	for i in 20:
+		scene._input(wheel)
+	verify(scene.zoom==74,"Scroll out with the same 58 m range")
+	scene.zoom = 90
+	verify(scene.zoom==74,"Clamp legacy camera height")
+	for height in [16,44,74]:
 		scene.zoom = height
 		scene._physics_process(0.016)
 		for dir in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:

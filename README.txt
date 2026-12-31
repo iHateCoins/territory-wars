@@ -330,8 +330,9 @@ Only a building between the player and the camera fades. The whole
 structure fades in 0.13 seconds, leaving a light silhouette and a
 street-level edge. Windows and rooftop details disappear with it.
 The building returns to full opacity in 0.22 seconds when the sight
-line clears. Walls still block movement and shots. Camera tilt and
-zoom are unchanged. See occlusion.gd and faded.gdshader for tuning.
+line clears. Walls still block movement and shots. Camera height ranges
+from 16 to 74 m and starts at 44 m. The camera tilt stays fixed.
+See occlusion.gd and faded.gdshader for tuning.
 
 Borders and occupation
 Roads are neutral up to the curb, 5.5 m from each block edge. Walking

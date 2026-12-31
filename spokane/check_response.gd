@@ -44,8 +44,8 @@ func run():
 	ai.start(15,14,false)
 	verify(ai.battles[14].units.any(func(n):return n.role=="defend" and n.block!=14),"Neighboring defense on territory fight")
 	scene.player.position = scene.START
-	scene.zoom = 90
-	scene.camera.position = scene.player.position+Vector3(0,90,30.6)
+	scene.zoom = scene.MAX_ZOOM
+	scene.camera.position = scene.player.position+Vector3(0,scene.zoom,scene.zoom*0.34)
 	scene.camera.look_at(scene.player.position)
 	var civ = pop.civilians[16][0]
 	civ.body.position = scene.player.position

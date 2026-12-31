@@ -26,7 +26,7 @@ func run():
 	check(s.FINISH==[0,1,2,2,2] and s.LAYOUT.map(func(row):return row.size())==[1,1,1,2,3],"All five rank patterns")
 	var boss = s.LAYOUT[4]
 	check(boss[0].x<0 and boss[1].x>0 and boss[0].y==boss[1].y and boss[2].x==0 and boss[2].y<0,"Boss triangle")
-	for zoom in [32,44,90]:
+	for zoom in [16,44,74]:
 		c.zoom = zoom
 		c.camera.position = c.START+Vector3(0,zoom,zoom*0.34)
 		c.camera.look_at(c.START)

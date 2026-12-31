@@ -29,7 +29,12 @@ var radar = preload("radar.gd").new()
 var manpower = preload("manpower.gd").new()
 var chart := Control.new()
 var blocks := []
-var zoom := 44.0
+const MIN_ZOOM = 16.0
+const MAX_ZOOM = 74.0
+var zoom := 44.0:
+	set(value):
+		# Also clamp camera heights restored from older checkpoints.
+		zoom = clampf(value,MIN_ZOOM,MAX_ZOOM)
 var district := -1
 var aim := Vector3.FORWARD
 var click_position = null
@@ -307,9 +312,9 @@ func _input(event):
 			click_position = event.position
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = maxf(32,zoom-4)
+			zoom -= 4
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = minf(90,zoom+4)
+			zoom += 4
 
 func release_trigger():
 	trigger = false
