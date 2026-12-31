@@ -271,11 +271,11 @@ func _input(event):
 		if event.keycode==KEY_Q and war.ground:
 			if war.start.wallet.cash>0:
 				war.start.returning = not war.start.returning
-			elif war.org.player_rank==1 and war.start.drops(war.start.wallet)>0:
+			elif war.start.can_toggle_delivery():
 				var bag = war.start.wallet
-				if war.start.drops(bag)<war.start.DROP_LIMIT:
-					bag.turn_in = not bag.get("turn_in",false)
-			elif war.org.player_rank in [1,2,3] and war.start.wallet.goods==0:
+				bag.turn_in = not bag.get("turn_in",false)
+				war.dirty = true
+			elif war.org.player_rank in [1,2,3] and war.start.wallet.goods==0 and not war.start.Payroll.carried(war.start.wallet):
 				war.start.officer_duty = not war.start.officer_duty
 			war.start.next_review = 0
 		if event.keycode==KEY_E and war.ground:

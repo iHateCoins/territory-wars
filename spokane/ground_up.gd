@@ -382,7 +382,30 @@ func reporting_line(g,rank,name_key):
 func collecting_load(b):
 	return drops(b)>0 and drops(b)<DROP_LIMIT and elapsed-b.get("last_drop",-COLLECTION_IDLE)<COLLECTION_IDLE
 
+# The ledger tracks gross sales. Transfer whole gross dollars so every
+# percentage in the chain still settles to exact cents.
+const LT_CENTS_PER_DOLLAR = 78
+const LT_MAX_CASH = 100000
+
+func lieutenant_limit():
+	return clampi(roundi(war.respect*500),LT_CENTS_PER_DOLLAR*10,LT_MAX_CASH)
+
+func lieutenant_room():
+	var dollars = floori(lieutenant_limit()/float(LT_CENTS_PER_DOLLAR))
+	return maxi(0,dollars*100-int(wallet.batches[2]))
+
+func can_toggle_delivery():
+	if war.org.player_rank==1:
+		return drops(wallet)>0 and drops(wallet)<DROP_LIMIT
+	return war.org.player_rank==2 and wallet.batches[2]>0 and lieutenant_room()>0
+
 func accepts(g,rank,b,source):
+	if rank==2 and is_same(b,wallet):
+		if b.cash>0 or b.goods>0 or b.regional>0 or b.batches[1]+b.batches[3]>0:
+			return false
+		if lieutenant_room()==0 or b.get("turn_in",false):
+			return false
+		return b.batches[2]==0 or region(g,b.origin)==region(g,source)
 	if b.cash>0 or b.goods>0 or b.regional>0 or b.batches[2]+b.batches[3]>0:
 		return false
 	if b.batches[1]==0:
@@ -791,6 +814,8 @@ func route_cash(g,b,p,origin,actor=null):
 	b.batches[rank] = 0
 	if rank==1:
 		Payroll.clear_drops(b)
+	elif rank==2:
+		b.erase("turn_in")
 	war.dirty = true
 	return true
 
@@ -817,7 +842,7 @@ func pickup_club(g,b,p,actor=null):
 func officer_action(g,p):
 	var rank = war.org.player_rank
 	var origin = war.fronts.territory(p)
-	var collecting = rank==1 and drops(wallet)>0 and drops(wallet)<DROP_LIMIT and not wallet.get("turn_in",false)
+	var collecting = can_toggle_delivery() and not wallet.get("turn_in",false)
 	if not collecting and route_cash(g,wallet,p,origin):
 		return true
 	if not officer_duty:
@@ -832,20 +857,25 @@ func officer_action(g,p):
 		var amount = b.cash if rank==1 else b.batches[rank-1]
 		if amount<=0 or not accepts(g,rank,wallet,b.get("origin",n.block)):
 			continue
+		if rank==2:
+			amount = mini(amount,lieutenant_room())
 		expected += 1
 		if not close_to(p,n.body.position):
 			continue
 		local_action = true
 		hint = "[E]  Take receipts from "+n.title
+		if rank==2:
+			hint = "[E]  Take $%.2f from %s" % [amount*LT_CENTS_PER_DOLLAR/10000.0,n.title]
 		if request:
 			if rank==1:
 				take_drop(b,wallet,b.get("origin",n.block),n)
 			else:
 				pay_delivery(b,n,amount,rank-1)
-				b.batches[rank-1] = 0
-				if rank==2:
+				b.batches[rank-1] -= amount
+				if rank==2 and b.batches[1]==0:
 					Payroll.clear_drops(b)
-				wallet.origin = b.get("origin",n.block)
+				if wallet.batches[rank]==0:
+					wallet.origin = b.get("origin",n.block)
 				wallet.batches[rank] += amount
 				war.dirty = true
 			incoming.erase(n.title)
@@ -1013,11 +1043,16 @@ func draw():
 	war.plate(Vector2(16,84),226,77,mint)
 	war.caption(Vector2(28,105),"YOU   $%.2f      HQ   $%.2f" % [wallet.wealth/100.0,treasury.get(war.org.team,0)/100.0],mint,13)
 	var load_text = "Drops %d/%d" % [drops(wallet),DROP_LIMIT] if drops(wallet)>0 else "Goods %d/%d" % [wallet.goods,Gear.capacity(wallet)]
-	war.caption(Vector2(28,127),"%s    Carrying $%.2f" % [load_text,Payroll.carried(wallet)/100.0],Color.WHITE,13)
+	var carried = Payroll.carried(wallet)
+	var load_line = "%s    Carrying $%.2f" % [load_text,carried/100.0]
+	if war.org.player_rank==2 and wallet.goods==0 and wallet.cash==0 and drops(wallet)==0:
+		var state = "Full" if lieutenant_room()==0 else "Cash"
+		load_line = "%s  $%.2f / $%.2f" % [state,carried/100.0,lieutenant_limit()/100.0]
+	war.caption(Vector2(28,127),load_line,Color.WHITE,13)
 	var toggle = ""
 	if wallet.cash:
 		toggle = "    Q  Sell" if returning else "    Q  Return"
-	elif war.org.player_rank==1 and drops(wallet)>0 and drops(wallet)<DROP_LIMIT:
+	elif can_toggle_delivery():
 		toggle = "    Q  Collect" if wallet.get("turn_in",false) else "    Q  Deliver"
 	elif war.org.player_rank in [1,2,3] and not wallet.goods and not Payroll.carried(wallet):
 		toggle = "    Q  Sales" if officer_duty else "    Q  Courier"

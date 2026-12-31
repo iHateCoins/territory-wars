@@ -105,6 +105,13 @@ counts once regardless of value. Q switches between collecting and early
 delivery. At 10 drops the marker directs you to a Lieutenant. NPC Soldiers
 deliver when full or after 20 seconds without another drop-off.
 
+As a player Lieutenant, accept several Soldier payments from the same
+region with E. Carry $5 per reputation point, from $7.80 to $1,000 in
+cash after commissions. Q toggles early delivery. The HUD shows Full
+when the remaining space is under $0.78, the proceeds of one dollar of
+sales. A Soldier keeps any excess. Only money handed over earns a cut.
+Deliver the load to your Captain or the regional Clubhouse.
+
 H shows your supervisor and who reports to you. Ground Up divides active
 couriers evenly across eligible supervisors at each rank. The lower rank
 walks to the receiver. A closer officer does not change your assignment.
@@ -153,6 +160,7 @@ block. HQ and factory share a block only at founding. AI bosses use the
 same prices and can build for your gang until you become Captain.
 
 Automated checks from the project root
+godot --headless --fixed-fps 60 -s tests/lieutenant_cash.gd
 godot --headless --fixed-fps 60 -s tests/buyer_calls.gd
 godot --headless --fixed-fps 60 -s tests/supervisors.gd
 godot --headless --fixed-fps 60 -s tests/m9_supply.gd
