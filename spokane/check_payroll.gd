@@ -168,21 +168,31 @@ func benchmark(wartime):
 	check(s.treasury[g]-s.STARTING_CASH==(120000 if wartime else 373200) and ledger.discrepancy(s)==0,"Exact treasury and ledger for $%d" % (gross/100))
 	c.free()
 
+func receive(n):
+	c.player.position = s.door(s.homes[0])
+	n.body.position = c.player.position
+	s.staff()
+	s.work()
+	check(s.incoming.has(n.title),"Assigned courier brings cash to player")
+	s.officer_action(0,c.player.position)
+
 func player_jobs():
 	await launch(true)
 	var h = s.homes[0]
 	var crew = w.org.members(0)
-	var recruit = crew.back()
+	w.org.player_rank = 1
+	s.staff()
+	var recruit = crew.filter(func(n):return s.assignments[0].get(n.title)==s.PLAYER)[0]
 	var lt = crew[2]
 	var captain = crew[1]
 	var sale = s.funds(recruit)
 	sale.cash = 1000
 	sale.origin = h
 	ledger.book(0).gross = 1000
-	w.org.player_rank = 1
 	s.request = true
-	s.officer_action(0,recruit.body.position)
+	receive(recruit)
 	check(s.wallet.batches[1]==1000 and sale.earned==120 and not s.wallet.earned,"Soldier collects without early pay")
+	key(KEY_Q)
 	s.officer_action(0,lt.body.position)
 	check(s.wallet.earned==100 and s.funds(lt).batches[2]==1000,"Player Soldier paid at Lieutenant")
 	s.route_cash(0,s.funds(lt),captain.body.position,h,lt)
@@ -192,7 +202,7 @@ func player_jobs():
 	var soldier = s.nearest_member(0,1,c.player.position,INF)
 	s.funds(soldier).batches[1] = 1000
 	ledger.book(0).gross += 880
-	s.officer_action(0,soldier.body.position)
+	receive(soldier)
 	s.officer_action(0,captain.body.position)
 	check(s.wallet.earned==180 and ledger.discrepancy(s)==0,"Player Lieutenant handoff")
 	s.depart(captain)
@@ -221,21 +231,22 @@ func soldier_batches():
 	await launch(true)
 	var h = s.homes[0]
 	var crew = w.org.members(0)
-	var recruit = crew.back()
+	w.org.player_rank = 1
+	s.staff()
+	var recruit = crew.filter(func(n):return s.assignments[0].get(n.title)==s.PLAYER)[0]
 	var lt = crew[2]
 	var sale = s.funds(recruit)
 	sale.origin = h
-	w.org.player_rank = 1
 	s.request = true
 	for i in 10:
 		sale.cash = 1000*(1+i%2)
 		ledger.book(0).gross += sale.cash
-		s.officer_action(0,recruit.body.position)
+		receive(recruit)
 		if i==2:
 			key(KEY_Q)
-			check(s.wallet.get("turn_in",false),"V selects early delivery")
+			check(s.wallet.get("turn_in",false),"Q selects early delivery")
 			key(KEY_Q)
-			check(not s.wallet.turn_in,"V resumes collection")
+			check(not s.wallet.turn_in,"Q resumes collection")
 	check(w.respect==0 and recruit.reputation==7.5,"$150 delivered by Recruit, no pickup bonus")
 	check(s.drops(s.wallet)==10 and s.wallet.batches[1]==15000 and sale.earned==1800,"Ten variable-size drop-offs")
 	sale.cash = 1000
@@ -243,7 +254,7 @@ func soldier_batches():
 	s.officer_action(0,lt.body.position)
 	check(w.respect==7.5 and lt.reputation==0,"$150 turn-in credits only the Soldier")
 	check(sale.cash==1000 and s.drops(s.wallet)==0 and s.wallet.earned==1500 and ledger.discrepancy(s)==0,"Full load goes to Lieutenant once")
-	s.officer_action(0,recruit.body.position)
+	receive(recruit)
 	sale.cash = 1000
 	ledger.book(0).gross += sale.cash
 	key(KEY_Q)

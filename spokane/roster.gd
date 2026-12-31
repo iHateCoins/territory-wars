@@ -164,6 +164,7 @@ func show_member(index):
 	if index<0:
 		profile.text = "You   /   "+org.rank_name()+"\n\n"
 		if city.war.ground:
+			profile.text += city.war.start.reporting_line(g,org.player_rank,city.war.start.PLAYER)
 			profile.text += finances(city.war.start.wallet)+"\nDeliveries, service and trust improve promotion odds.\n\n"
 		profile.text += "Reputation per action\nEnemy hit / kill   +%d / +%d\nRival / neutral capture on site   +%d / +%d\nCivilian or ally hit / kill   %d / %d\n" % [org.HIT_REP,org.KILL_REP,org.RIVAL_CAPTURE_REP,org.NEUTRAL_CAPTURE_REP,-org.HIT_REP,org.KILL_PENALTY]
 		if city.war.ground:
@@ -181,6 +182,8 @@ func show_member(index):
 		var start = city.war.start
 		var duty = city.war.deployment.bases.get(start.guards[npc.title],"Post")+" guard" if start.guards.has(npc.title) else npc.role.capitalize()
 		profile.text += "Duty    "+duty+"\n"
+		if org.active(npc):
+			profile.text += start.reporting_line(g,npc.rank,npc.title)
 		if start.accounts.has(npc.title):
 			profile.text += finances(start.accounts[npc.title])
 	if npc.grudge!="":

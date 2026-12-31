@@ -189,7 +189,7 @@ func guard_target(team):
 	return clampi(workers-3,0,8)
 
 func pack():
-	return {"supply":q.pack(),"ledger":ledger.pack(),"blocks":blocks,"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
+	return {"assignments":assignments,"supply":q.pack(),"ledger":ledger.pack(),"blocks":blocks,"reserves":reserves,"factories":factories,"treasury":treasury,"wallet":wallet,"customers":customers,"accounts":accounts,"elapsed":elapsed,"home":player_home}
 
 func restore(data):
 	for marker in markers.values():
@@ -199,6 +199,9 @@ func restore(data):
 	treasury.clear()
 	reserves.clear()
 	ledger.restore(data.ledger)
+	assignments.clear()
+	for slot in data.get("assignments",{}):
+		assignments[int(slot)] = data.assignments[slot]
 	for i in city.blocks.size():
 		war.life.pop.totals[i] = mini(city.geo.street_count(i),city.geo.housing(i))
 	for k in data.blocks:
@@ -300,6 +303,139 @@ func staff():
 			if n.team==team and n.rank==(4 if rank==3 else rank-1) and ready(n) and not guards.has(n.title):
 				workers_by_rank[slot] = [n]
 				break
+	assign_posts()
+
+# Names are stable across roster updates. Distance never changes a pairing.
+const PLAYER = "@player"
+const RECEIVE_TIMEOUT = 12.0
+var assignments = {}
+var incoming = {}
+var player_wait = {}
+var relief_until = {}
+var posts = {}
+
+static func distribute(senders,receivers,previous):
+	var result = {}
+	if receivers.is_empty():
+		return result
+	var free = {}
+	for i in receivers.size():
+		free[receivers[i]] = int(senders.size()/receivers.size())+int(i<senders.size()%receivers.size())
+	# Retain existing pairs first, then fill the remaining slots evenly.
+	for name_key in senders:
+		var old = previous.get(name_key,"")
+		if free.get(old,0)>0:
+			result[name_key] = old
+			free[old] -= 1
+	var cursor = 0
+	for name_key in senders:
+		if result.has(name_key):
+			continue
+		while free[receivers[cursor]]==0:
+			cursor = (cursor+1)%receivers.size()
+		result[name_key] = receivers[cursor]
+		free[receivers[cursor]] -= 1
+		cursor = (cursor+1)%receivers.size()
+	return result
+
+func assign_posts():
+	var groups = {}
+	for n in war.roster:
+		if n.rank>3 or not ready(n) or guards.has(n.title) or city.gang(n.block)!=n.team:
+			continue
+		if n.rank==0 and war.deployment.bases.has(n.block) and not runners.has(n.title):
+			continue
+		var slot = n.team*10+n.rank
+		if not groups.has(slot):
+			groups[slot] = []
+		groups[slot].append(n.title)
+	var player_slot = war.org.team*10+war.org.player_rank
+	if war.org.player_rank<=3 and (war.org.player_rank==0 or officer_duty):
+		if not groups.has(player_slot):
+			groups[player_slot] = []
+		groups[player_slot].push_front(PLAYER)
+	var updated = {}
+	posts.clear()
+	for slot in groups:
+		if slot%10==3:
+			continue
+		var links = distribute(groups[slot],groups.get(slot+1,[]),assignments.get(slot,{}))
+		updated[slot] = links
+		for name_key in links.values():
+			posts[name_key] = true
+	assignments = updated
+
+func reporting_line(g,rank,name_key):
+	var slot = g*10+rank
+	var lead = assignments.get(slot,{}).get(name_key,"")
+	var line = ""
+	if lead!="":
+		line = "Reports to    "+("You" if lead==PLAYER else lead)+"\n"
+	var reports = []
+	for sender in assignments.get(slot-1,{}):
+		if assignments[slot-1][sender]==name_key:
+			reports.append("You" if sender==PLAYER else sender)
+	if not reports.is_empty():
+		line += "Receives from    "+", ".join(reports)+"\n"
+	return line
+
+func collecting_load(b):
+	return drops(b)>0 and drops(b)<DROP_LIMIT and elapsed-b.get("last_drop",-COLLECTION_IDLE)<COLLECTION_IDLE
+
+func accepts(g,rank,b,source):
+	if b.cash>0 or b.goods>0 or b.regional>0 or b.batches[2]+b.batches[3]>0:
+		return false
+	if b.batches[1]==0:
+		return true
+	if rank!=1 or drops(b)>=DROP_LIMIT or region(g,b.origin)!=region(g,source):
+		return false
+	return not b.get("turn_in",false) if is_same(b,wallet) else collecting_load(b)
+
+func player_available(g,rank,source):
+	if g!=war.org.team or rank!=war.org.player_rank or not officer_duty or war.life.riding!=null or city.impact.stunned>0 or war.hp<=0:
+		return false
+	var here = war.fronts.territory(city.player.position)
+	return here>=0 and city.gang(here)==g and not war.fronts.battles.has(here) and accepts(g,rank,wallet,source)
+
+# An empty post can be covered temporarily without changing the reporting line.
+func supervisor(g,rank,actor,source,point=null):
+	var name_key = PLAYER if actor==null else actor.title
+	var preferred = assignments.get(g*10+rank-1,{}).get(name_key,"")
+	if preferred==PLAYER and elapsed>=relief_until.get(name_key,0) and player_available(g,rank,source):
+		if elapsed-player_wait.get(name_key,elapsed)<RECEIVE_TIMEOUT:
+			return PLAYER
+		relief_until[name_key] = elapsed+30
+		player_wait.erase(name_key)
+	var backup = null
+	var best_score = -1
+	for n in workers_by_rank.get(g*10+rank,[]):
+		if n==actor or n.team!=g or guards.has(n.title) or not ready(n) or city.gang(n.block)!=g:
+			continue
+		var bag = funds(n)
+		if not accepts(g,rank,bag,source):
+			# A passing officer can add compatible receipts face to face.
+			# Never send someone after a moving officer on an outbound run.
+			if rank==1 or bag.batches[rank]<=0 or point==null or not close_to(point,n.body.position):
+				continue
+			if rank==2 and region(g,bag.get("origin",n.block))!=region(g,source):
+				continue
+		if n.title==preferred:
+			return n
+		var score = (name_key+"|"+n.title).hash()
+		if score>best_score:
+			best_score = score
+			backup = n
+	return backup
+
+func approach_player(actor,p,rank):
+	incoming[actor.title] = rank
+	if close_to(p,city.player.position):
+		if not player_wait.has(actor.title):
+			player_wait[actor.title] = elapsed
+		actor.wait = maxf(actor.wait,0.6)
+	else:
+		actor.errand = city.player.position
+
 
 func workload(n):
 	var bag = accounts.get(n.title)
@@ -424,8 +560,8 @@ func interact():
 	var i = war.fronts.territory(p)
 	if wallet.cash==0 and wallet.goods==0 and officer_action(g,p):
 		return
-	var soldier = nearest_member(g,1,p,INF,null,wallet.get("origin",i)) if wallet.cash>0 else null
-	if soldier!=null and soldier.body.position.distance_to(p)<5:
+	var soldier = supervisor(g,1,null,wallet.get("origin",i)) if wallet.cash>0 else null
+	if soldier!=null and close_to(p,soldier.body.position):
 		local_action = true
 		hint = "[E]  Hand off $%.2f   ·   earn $%.2f" % [wallet.cash/100.0,wallet.cash*0.0012]
 		if request:
@@ -434,7 +570,7 @@ func interact():
 			war.life.say("Cash delivered   •   You earned $%.2f" % (paid/100.0))
 		return
 	if wallet.cash>0 and returning and soldier!=null:
-		marker(soldier.body.position,"Soldier")
+		marker(soldier.body.position,soldier.title)
 		return
 	if wallet.goods>0 and i>=0 and city.gang(i)==g and (wallet.cash==0 or region(g,i)==region(g,wallet.origin)):
 		var buyer = customer(i,p,4.5)
@@ -447,7 +583,7 @@ func interact():
 			return
 	if wallet.cash>0 and (wallet.goods==0 or soldier==null or region(g,i)!=region(g,wallet.origin)):
 		if soldier!=null:
-			marker(soldier.body.position,"Soldier")
+			marker(soldier.body.position,soldier.title)
 		else:
 			hint = "Waiting for an available Soldier"
 		return
@@ -555,11 +691,16 @@ func route_cash(g,b,p,origin,actor=null):
 	if site>=0:
 		goal = door(site)
 	elif rank<3:
-		receiver = nearest_member(g,rank+1,p,INF,actor,b.get("origin",origin))
+		receiver = supervisor(g,rank+1,actor,b.get("origin",origin),p)
+		if typeof(receiver)==TYPE_STRING:
+			approach_player(actor,p,rank+1)
+			return true
 		if receiver!=null and receiver!=actor:
 			goal = receiver.body.position
-			label = war.org.RANK[rank+1]
+			label = receiver.title
 	if goal==null:
+		if actor!=null:
+			actor.wait = maxf(actor.wait,0.6)
 		if actor==null:
 			hint = "Waiting for a receiver"
 		return true
@@ -621,46 +762,42 @@ func officer_action(g,p):
 		return true
 	if not officer_duty:
 		return false
+	if rank not in [1,2,3]:
+		return false
+	var expected = 0
+	for n in war.roster:
+		if incoming.get(n.title)!=rank or n.team!=g or not ready(n):
+			continue
+		var b = funds(n)
+		var amount = b.cash if rank==1 else b.batches[rank-1]
+		if amount<=0 or not accepts(g,rank,wallet,b.get("origin",n.block)):
+			continue
+		expected += 1
+		if not close_to(p,n.body.position):
+			continue
+		local_action = true
+		hint = "[E]  Take receipts from "+n.title
+		if request:
+			if rank==1:
+				take_drop(b,wallet,b.get("origin",n.block),n)
+			else:
+				pay_delivery(b,n,amount,rank-1)
+				b.batches[rank-1] = 0
+				if rank==2:
+					Payroll.clear_drops(b)
+				wallet.origin = b.get("origin",n.block)
+				wallet.batches[rank] += amount
+				war.dirty = true
+			incoming.erase(n.title)
+			player_wait.erase(n.title)
+		return true
+	if expected>0:
+		hint = "Hold position   ·   %d incoming" % expected
+		return true
 	if rank==3 and pickup_club(g,wallet,p):
 		return true
-	if rank in [1,2,3]:
-		var nearest = null
-		var distance = INF
-		for n in war.roster:
-			if n.team!=g or not ready(n) or not accounts.has(n.title):
-				continue
-			var b = funds(n)
-			var amount = b.cash if rank==1 else b.batches[rank-1]
-			if amount<=0:
-				continue
-			if collecting and region(g,wallet.origin)!=region(g,b.get("origin",n.block)):
-				continue
-			if rank==3 and war.deployment.bases.get(region(g,b.get("origin",n.block)))=="Clubhouse":
-				continue
-			if not close_to(p,n.body.position):
-				var d = p.distance_to(n.body.position)
-				if d<distance:
-					nearest = n
-					distance = d
-				continue
-			local_action = true
-			hint = "[E]  Take receipts from "+n.title
-			if request:
-				if rank==1:
-					take_drop(b,wallet,b.get("origin",n.block),n)
-				else:
-					pay_delivery(b,n,amount,rank-1)
-					b.batches[rank-1] = 0
-					if rank==2:
-						Payroll.clear_drops(b)
-					wallet.origin = b.get("origin",n.block)
-					wallet.batches[rank] += amount
-					war.dirty = true
-			return true
-		if nearest!=null:
-			marker(nearest.body.position,"Collect from "+nearest.title)
-			return true
-	return collecting and route_cash(g,wallet,p,origin)
+	hint = "Receiving cash   ·   Waiting for couriers"
+	return true
 
 func walk(n,dt):
 	if not n.has("errand") or not ready(n) or n.has("sidestep") or n.down>0:
@@ -683,6 +820,7 @@ func walk(n,dt):
 	return true
 
 func work():
+	incoming.clear()
 	for n in war.roster:
 		if not n.has("errand"):
 			routes.erase(n.title)
@@ -699,8 +837,8 @@ func work():
 		if guards.has(n.title):
 			continue
 		# Let distributors converge before starting the trip upstream.
-		if drops(b)>0 and drops(b)<DROP_LIMIT and elapsed-b.get("last_drop",-COLLECTION_IDLE)<COLLECTION_IDLE:
-			n.errand = p
+		if collecting_load(b):
+			n.wait = maxf(n.wait,0.6)
 			continue
 		if route_cash(g,b,p,n.block,n):
 			continue
@@ -729,14 +867,23 @@ func work():
 					n.errand = buyer.body.position
 					continue
 		if b.cash>0:
-			var collector = nearest_member(g,1,p,INF,n,b.get("origin",n.block))
+			var collector = supervisor(g,1,n,b.get("origin",n.block))
+			if typeof(collector)==TYPE_STRING:
+				approach_player(n,p,1)
+				continue
 			if collector!=null:
 				if close_to(p,collector.body.position):
 					deliver(b,collector,n)
 				else:
 					n.errand = collector.body.position
-		if not n.has("errand") and p.distance_to(n.path.sample_baked(n.offset))>4:
+		if not n.has("errand") and (posts.has(n.title) or b.cash>0):
+			n.wait = maxf(n.wait,0.6)
+		elif not n.has("errand") and p.distance_to(n.path.sample_baked(n.offset))>4:
 			n.errand = n.path.sample_baked(n.offset)
+
+	for name_key in player_wait.keys():
+		if not incoming.has(name_key):
+			player_wait.erase(name_key)
 
 func hiring(g,free):
 	var row = ledger.book(g)

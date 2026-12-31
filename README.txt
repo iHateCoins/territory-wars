@@ -63,7 +63,7 @@ housing immediately. Start on the HQ sidewalk. Follow the gold marker to
 the factory pickup point and press E on foot. Stock starts at 24 units.
 Carry up to 10 without a backpack. Your next marker shows a potential customer. Press E to
 sell for $10 on a friendly block. The same customer waits 45 seconds.
-Q switches between customers and the nearest working Soldier when you
+Q switches between customers and your assigned Soldier when you
 carry cash. Press E beside that Soldier to hand over your proceeds.
 Only delivery earns your 12% cut. A full load earns $12. H shows member
 cash and guard assignments. The map and pause menu stop the simulation.
@@ -100,7 +100,18 @@ counts once regardless of value. Q switches between collecting and early
 delivery. At 10 drops the marker directs you to a Lieutenant. NPC Soldiers
 deliver when full or after 20 seconds without another drop-off.
 
-Soldiers collect from Recruits and pay Lieutenants. Lieutenants bring
+H shows your supervisor and who reports to you. Ground Up divides active
+couriers evenly across eligible supervisors at each rank. The lower rank
+walks to the receiver. A closer officer does not change your assignment.
+Guard duty, combat and vacancies change who is available. Full or busy
+supervisors can get temporary cover. Cash stays with the sender until
+the handoff. Assignments balance headcount, so dollar totals can vary.
+
+When receiving, stay on foot in friendly territory. Watch the incoming
+count and press E beside each courier. After 12 seconds without a handoff,
+a courier tries an NPC backup for 30 seconds. Q selects early delivery.
+
+Recruits deliver to Soldiers and Soldiers to Lieutenants. Lieutenants bring
 regional receipts to the clubhouse or give HQ receipts to Captains.
 Captains collect at clubhouses and deliver to HQ. E performs the nearby
 handoff. When empty-handed, officers can press Q to switch between courier
@@ -137,6 +148,7 @@ block. HQ and factory share a block only at founding. AI bosses use the
 same prices and can build for your gang until you become Captain.
 
 Automated checks from the project root
+godot --headless --fixed-fps 60 -s tests/supervisors.gd
 godot --headless --fixed-fps 60 -s tests/m9_supply.gd
 godot --headless --fixed-fps 60 -s spokane/check_ground.gd
 godot --headless --fixed-fps 60 -s spokane/check_payroll.gd

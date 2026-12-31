@@ -72,7 +72,8 @@ func run():
 	city.free()
 	await launch(false)
 	check(w.restored and w.ground and s.wallet.cash==1000 and s.wallet.goods==9 and s.customers.size()==1 and s.factories[home].stock==14,"Goods, cash, factories and first customer restored")
-	var soldier = s.nearest_member(0,1,city.player.position,INF)
+	var soldier = s.supervisor(0,1,null,home)
+	check(s.assignments[0][s.PLAYER]==soldier.title,"Assigned Soldier available after load")
 	city.player.position = soldier.body.position
 	s.next_orders = 10
 	press_e()
